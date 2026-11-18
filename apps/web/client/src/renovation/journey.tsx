@@ -143,8 +143,6 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
   const selectedId=route.selectedId;
   const [busy, setBusy] = useState(false);
   const [transitioningBatch, setTransitioningBatch] = useState(false);
-  const [closing, setClosing] = useState(false);
-  useEffect(()=>setClosing(false),[route.view]);
   const [syncRevision, setSyncRevision] = useState(0);
   const lock = useRef(false);
   const [error, setError] = useState<"storageError" | "unavailable" | "connectionError" | null>(null);
@@ -220,7 +218,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
   useEffect(() => { void refresh(); void loadCatalog(); void loadProfile(); }, [api]);
   useEffect(() => { if (!setup || view === "practice") heading.current?.focus(); }, [view, selectedId, p?.index, p?.session?.id, setup]);
   useEffect(() => { if (p?.evaluation) feedback.current?.focus(); }, [p?.evaluation]);
-  useEffect(() => { if (view === 'practice') heading.current?.focus(); }, [closing, p?.completion, view]);
+  useEffect(() => { if (view === 'practice') heading.current?.focus(); }, [p?.completion, view]);
 
   async function start(focus?: PracticeFocus) {
     if (!canPractice) return;
@@ -251,7 +249,6 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
       const request = practice.completion ?? {apiVersion:'v2' as const, requestId:crypto.randomUUID(),
         mode: practice.confirmedCount + practice.skippedCount === practice.session.questions.length ? 'full' as const : 'partial' as const};
       editPractice({completion:request});
-      setClosing(false);
       if (!api.complete) throw Error('Completion unavailable');
       const receipt = await api.complete(practice.session.id, request);
       if (receipt.sessionId !== practice.session.id || receipt.requestId !== request.requestId || receipt.mode !== request.mode || receipt.plannedCount !== practice.session.questions.length
@@ -350,11 +347,9 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
     </aside>}
     <div className="gm-column gm-workspace-content">
       {view === 'practice' ? <header className="gm-practice-header"><strong>German Master</strong>
-        {p?.session && !complete && <span className="gm-meta">{c.question} {p.index + 1}</span>}
-        <FoundationButton className="gm-secondary" disabled={busy} onClick={() => { if (complete || !p?.session) navigate("home"); else setClosing(true); }}>{c.close}</FoundationButton>
+        <FoundationButton className="gm-secondary" disabled={busy} onClick={() => navigate("home")}>{c.close}</FoundationButton>
         <GrammarReference locale={state.locale}/>
       </header> : <header className="gm-workspace-header"><span>{view === 'home' ? s.homeLabel : s.workspace}</span>{confirmed && <span className="gm-status"><span className="gm-status-dot" aria-hidden="true"/>{s.confirmed}</span>}</header>}
-      {view === 'practice' && p?.session && !complete && <progress className="gm-session-progress" value={p.index} max={p.session.questions.length} aria-label={`${c.question} ${p.index + 1} ${c.of} ${p.session.questions.length}`} />}
       {view === 'account' && !setup && <>
         <div className="gm-page-heading"><h1 ref={heading} tabIndex={-1}>{s.settings}</h1></div>
         <PracticeCard className="gm-settings-group"><h2>{s.account}</h2>
@@ -413,21 +408,10 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
         {view === 'home' && !setup && <div className="gm-home-footer"><FoundationButton className="gm-text-button gm-secondary" disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{c.refresh}</FoundationButton></div>}
         {view === 'account' && !authenticated && api.deleteLearner && <PrivacyDeletion locale={state.locale} pending={false} confirmed={false} blocked={busy || loaded.damaged} remove={onDelete} />}
         {view === "practice" && <>
-          {closing ? <PracticeCard><h1 ref={heading} tabIndex={-1}>{c.endQuestion}</h1><p>{c.endNote}</p>
-            {((p?.pending && !p.evaluation) || p?.pendingExposure || p?.rejected) && <p role="status">{c.resolvePending}</p>}
-            <FoundationButton disabled={busy || !!(p?.pending && !p.evaluation) || !!p?.pendingExposure || !!p?.rejected} onClick={() => void finish()}>{c.endSession}</FoundationButton>
-            <FoundationButton className="gm-secondary" onClick={() => { setClosing(false); heading.current?.focus(); }}>{c.keepPractising}</FoundationButton>
-            <FoundationButton className="gm-secondary" onClick={() => { setClosing(false); navigate("home"); }}>{c.saveAndLeave}</FoundationButton>
-          </PracticeCard> : <PracticeCard>
+          <PracticeCard>
             {!p?.session ? <><h1 ref={heading} tabIndex={-1}>{c.loading}</h1><FoundationButton disabled={busy || !canPractice} onClick={() => void start()}>{c.retry}</FoundationButton></> : transitioningBatch ? <h1 ref={heading} tabIndex={-1}>{c.loading}</h1> : complete ? <>
-              <h1 ref={heading} tabIndex={-1}>{p.completion?.mode === 'partial' ? c.partialSummary : c.complete}</h1><p role="status">{c.summary}: {p.completionReceipt?.gradedCount ?? p.confirmedCount} / {p.session.questions.length}</p>
-              <p>{p.completionReceipt ? c.completionConfirmed : c.completionPending}</p>
-              {!p.completionReceipt && <FoundationButton disabled={busy} onClick={() => void (p.completion?.mode === 'full' ? continueBatch() : finish())}>{p.completion ? c.retryCompletion : c.confirmCompletion}</FoundationButton>}
-              <p>{c.skippedCount}: {p.completionReceipt?.skippedCount ?? p.skippedCount}</p><p>{c.correctCount}: {p.completionReceipt?.correctCount ?? p.correctCount}</p><p>{c.retentionNote}</p>
-              <h2>{c.coveredTargets}</h2>
-              <ul>{p.session.questions.slice(0, p.index + (p.evaluation ? 1 : 0)).filter((question, index, questions) => questions.findIndex(q => q.exercise.targetId === question.exercise.targetId) === index).map(question =>
-                <li key={question.exercise.targetId}>{catalog?.targets.find(t => t.id === question.exercise.targetId)?.title[state.locale] ?? question.exercise.prompt}</li>)}</ul>
-              <FoundationButton onClick={() => { navigate("progress"); void refresh(); }}>{c.progress}</FoundationButton>
+              <h1 ref={heading} tabIndex={-1}>{state.locale === 'de' ? 'Weiter üben' : 'Continue practising'}</h1>
+              <FoundationButton disabled={busy} onClick={() => void continueBatch()}>{state.locale === 'de' ? 'Nächste Aufgabe' : 'Next question'}</FoundationButton>
               <FoundationButton className="gm-secondary" onClick={() => navigate("topics")}>{state.locale === 'de' ? 'Anderes Thema wählen' : 'Choose another topic'}</FoundationButton>
             </> : exercise ? <>
               {catalog?.targets.find(t => t.id === exercise.targetId)?.title[state.locale] && <p className="gm-practice-target">{catalog.targets.find(t => t.id === exercise.targetId)!.title[state.locale]}</p>}
@@ -452,7 +436,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
                 answerLabel={c.yourAnswer} acceptedLabel={c.acceptedAnswer} explanation={p.evaluation.explanation[state.locale]}
                 nextLabel={c.next} onNext={next} disabled={busy} />}
             </> : null}
-          </PracticeCard>}
+          </PracticeCard>
         </>}
       {!loaded.damaged && <ContentReport key={syncRevision} owner={owner} question={view === 'practice' && !complete ? p?.session?.questions[p.index] : undefined} locale={state.locale} storage={storage} send={api.report} />}
         {view === "progress" && !setup && <>

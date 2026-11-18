@@ -27,21 +27,22 @@ fun NativeTopicsView(cache: LearnerCache, screen: String, id: String, german: Bo
         return
     }
     if (cache.practice != null) {
-        Text(text("Resume or discard saved practice before starting another session.", "Gespeicherte Übung fortsetzen oder verwerfen, bevor eine neue Sitzung beginnt."))
+        Text(text("Your unfinished practice is saved. Continue it before choosing another topic.", "Deine angefangene Übung ist gespeichert. Setze sie fort, bevor du ein anderes Thema wählst."))
         button(text("Continue practice", "Übung fortsetzen"), action = resume)
     }
     @Composable fun focused(focus: PracticeFocus, available: Int) {
         Text(text("$available questions available.", "$available Aufgaben verfügbar."))
         if (available == 0) Text(text("No questions available for these preferences.", "Für diese Einstellungen sind keine Fragen verfügbar."))
-        val count = if (focus is TargetFocus) 1 else minOf(5, available)
-        button(text("Practise this ($count)", "Gezielt üben ($count)"), !busy && available > 0 && cache.practice == null && cache.pending == null && cache.profile?.setupCompleted == true) { start(focus) }
+        button(text("Practise this topic", "Dieses Thema üben"), !busy && available > 0 && cache.practice == null && cache.pending == null && cache.profile?.setupCompleted == true) { start(focus) }
     }
     when (screen) {
         "topics" -> {
             if (catalog.topics.isEmpty()) Text(text("No topics available.", "Keine Themen verfügbar."))
+            Column(Modifier.fillMaxWidth()) {
             catalog.topics.forEach { topic ->
                 val targets = catalog.targets.filter { it.topicId == topic.id }
                 StudyTopicRow(localized(topic.title), text("${targets.sumOf { it.availableQuestionCount }} questions available.", "${targets.sumOf { it.availableQuestionCount }} Aufgaben verfügbar."), { open("topic", topic.id) }, !busy)
+            }
             }
         }
         "topic" -> {

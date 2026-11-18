@@ -92,9 +92,11 @@ internal fun StudyHome(cache: LearnerCache, german: Boolean, busy: Boolean, fres
     cache.catalog?.topics?.takeIf { it.isNotEmpty() }?.let { topics ->
         Text(c(R.string.study_explore), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Text(c(R.string.study_explore_body), color = colors.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth()) {
         topics.forEach { topic ->
             StudyTopicRow(if(german) topic.title.de else topic.title.en,
                 "${cache.catalog.targets.count { it.topicId == topic.id }} ${c(R.string.study_targets)}", {openTopic(topic.id)}, !busy)
+        }
         }
     }
     cache.targets.filter { it.state == "needs_practice" || it.isDue }.take(3).takeIf { it.isNotEmpty() }?.let { targets ->

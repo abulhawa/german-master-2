@@ -17,7 +17,8 @@ it('persists appearance without an account and preserves temporary practice on c
  fireEvent.click(screen.getByRole('button',{name:'Start practice'}));
  fireEvent.click(screen.getByRole('radio',{name:'Berufe'}));
  fireEvent.click(screen.getByRole('button',{name:'Close practice'}));
- fireEvent.click(screen.getByRole('button',{name:'Keep practising'}));
+ expect(screen.queryByRole('dialog')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Continue practice'}));
  expect(screen.getByRole('radio',{name:'Berufe'})).toBeChecked();
  cleanup();render(<GuestStarterJourney onAuth={vi.fn()}/>);
  expect(document.querySelector('main')).toHaveAttribute('data-theme','dark');
@@ -39,7 +40,7 @@ it("starts real guest practice without authentication and restores the saved dra
   expect(screen.queryByLabelText("Your current German level")).toBeNull();
   expect(screen.queryByLabelText("Usual session")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Start practice" }));
-  expect(screen.getByText("Question 1")).toBeInTheDocument();
+  expect(screen.queryByText("Question 1")).toBeNull();
   expect(screen.queryByText("Type the plural.")).toBeNull();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByText(/Shorter session:/)).toBeNull();
@@ -64,14 +65,14 @@ it("lets a guest finish text-based exercises by tapping choices without changing
   fireEvent.click(screen.getByRole("radio", { name: "Berufe" }));
   expect(screen.queryByRole("textbox")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
-  const saved = JSON.parse(sessionStorage.getItem(TEMPORARY_KEY)!);
+  const saved = JSON.parse(localStorage.getItem(TEMPORARY_KEY)!);
   expect(saved.attempts[0].answer).toEqual({type:"short_answer",text:"Berufe"});
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.click(screen.getByRole("button", { name: "Skip" }));
   fireEvent.click(screen.getByRole("radio", { name: "ins" }));
   expect(screen.getByRole("radio",{name:"ins"})).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
-  expect(JSON.parse(sessionStorage.getItem(TEMPORARY_KEY)!).attempts[1].answer).toEqual({type:"cloze",values:[{slotId:"preposition",text:"ins"}]});
+  expect(JSON.parse(localStorage.getItem(TEMPORARY_KEY)!).attempts[1].answer).toEqual({type:"cloze",values:[{slotId:"preposition",text:"ins"}]});
 });
 
 it("requires an account only when opening account-dependent pages and allows returning without signing in", () => {
@@ -98,14 +99,15 @@ it("preserves the full draft through explicit save, cancelled authentication and
  const auth=vi.fn();render(<GuestStarterJourney onAuth={auth}/>);
  fireEvent.click(screen.getByRole('button',{name:'Start practice'}));
  fireEvent.click(screen.getByRole('radio',{name:'Berufe'}));
- const draft=sessionStorage.getItem(TEMPORARY_KEY);
+ const draft=localStorage.getItem(TEMPORARY_KEY);
  fireEvent.click(screen.getByRole('button',{name:'Account',exact:true}));
  fireEvent.click(screen.getByRole('button',{name:'Sign in',exact:true}));
  expect(auth).toHaveBeenCalledWith('sign-in');
- expect(localStorage.getItem(GUEST_STORAGE_KEY)).toBe(draft);
+ expect(localStorage.getItem(GUEST_STORAGE_KEY)).toBeNull();
  cleanup();render(<GuestStarterJourney onAuth={auth}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Back to practice'}));
  expect(screen.getByRole('radio',{name:'Berufe'})).toBeChecked();
- expect(sessionStorage.getItem(TEMPORARY_KEY)).toBe(draft);
+ expect(localStorage.getItem(TEMPORARY_KEY)).toBe(draft);
 });
 
 it("allows sign-in even if saved practice is damaged", () => {
@@ -160,7 +162,7 @@ it("keeps the interface language selector reachable from guest home", () => {
   expect(document.querySelector("main")).toHaveAttribute("lang", "de");
   fireEvent.click(screen.getByRole("button", { name: "Startseite" }));
   expect(screen.getByRole("heading", { name: "Ein wenig Deutsch. Ein Stück sicherer." })).toBeInTheDocument();
-  expect(JSON.parse(sessionStorage.getItem(TEMPORARY_KEY)!).locale).toBe("de");
+  expect(JSON.parse(localStorage.getItem(TEMPORARY_KEY)!).locale).toBe("de");
 });
 
 it("finishes and repeats practice without an account promotion", () => {
@@ -177,8 +179,8 @@ it("finishes and repeats practice without an account promotion", () => {
   cleanup();
   render(<GuestStarterJourney onAuth={vi.fn()} />);
   expect(screen.queryByRole("heading", { name: "Save across devices" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Start practice" }));
-  expect(screen.getByText("Question 1")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Review this question set" }));
+  expect(screen.queryByText("Question 1")).toBeNull();
 });
 
 it("localizes account gating without writing or discarding practice", () => {
@@ -209,17 +211,18 @@ it("keeps primary navigation on account gates and makes Topics available without
   expect(onAuth).not.toHaveBeenCalled();
 });
 
-it('browser Back requires an explicit choice and keeps the current answer when cancelled',async()=>{
+it('browser Back preserves the current answer without a session dialog',async()=>{
  render(<GuestStarterJourney onAuth={vi.fn()}/>);
  fireEvent.click(screen.getByRole('button',{name:'Start practice'}));
  fireEvent.click(screen.getByRole('radio',{name:'Berufe'}));
  await act(async()=>window.history.back());
- await screen.findByRole('dialog');
- fireEvent.click(screen.getByRole('button',{name:'Keep practising'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Home',exact:true})).toHaveAttribute('aria-current','page'));
+ expect(screen.queryByRole('dialog')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Continue practice'}));
  expect(screen.getByRole('radio',{name:'Berufe'})).toBeChecked();
  fireEvent.click(screen.getByRole('button',{name:'Check answer'}));
  expect(screen.getByText('Correct')).toBeInTheDocument();
- expect(JSON.parse(sessionStorage.getItem(TEMPORARY_KEY)!).feedback.outcome).toBe('correct');
+ expect(JSON.parse(localStorage.getItem(TEMPORARY_KEY)!).feedback.outcome).toBe('correct');
 });
 
 
@@ -227,13 +230,13 @@ it("preserves an unfinished round while visiting Settings from Home", () => {
   render(<GuestStarterJourney onAuth={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: "Start practice" }));
   fireEvent.click(screen.getByRole("radio", { name: "Berufe" }));
-  const snapshot = sessionStorage.getItem(TEMPORARY_KEY);
+  const snapshot = localStorage.getItem(TEMPORARY_KEY);
   cleanup();
   window.history.replaceState(null, "", "/#/learn/home");
   render(<GuestStarterJourney onAuth={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: "Settings", exact: true }));
   fireEvent.click(screen.getByRole("button", { name: "Home", exact: true }));
-  expect(sessionStorage.getItem(TEMPORARY_KEY)).toBe(snapshot);
-  fireEvent.click(screen.getByRole("button", { name: "Continue session" }));
+  expect(localStorage.getItem(TEMPORARY_KEY)).toBe(snapshot);
+  fireEvent.click(screen.getByRole("button", { name: "Continue practice" }));
   expect(screen.getByRole("radio", { name: "Berufe" })).toBeChecked();
 });

@@ -118,9 +118,8 @@ private fun AccountLearnerShell(repository: LearnerRepository, onSignIn: (() -> 
         }
     }) { insets ->
         Column(Modifier.padding(insets).imePadding().widthIn(max = 720.dp).fillMaxWidth()
-            .verticalScroll(pageScroll).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            .verticalScroll(pageScroll).padding(horizontal = if(focused) 16.dp else 24.dp, vertical = if(focused) 8.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(if(focused) 8.dp else 16.dp)) {
             if (!focused) StudyHeader(german, { screen = "account" }, enabled = !busy, showGrammar = screen != "account")
-            else GrammarReferenceButton(german,!busy)
             if(screen == "account") {
                 val authCopy=providerCopy(if(german) "de" else "en")
                 if(localOnly) Text(authCopy.local)
@@ -187,7 +186,8 @@ private fun AccountLearnerShell(repository: LearnerRepository, onSignIn: (() -> 
                 if (screen != "home" && screen != "account") {
                     Text(when(screen) { "account" -> label("Settings", "Einstellungen"); "progress" -> label("Your progress", "Dein Lernstand"); "topics" -> label("Topics", "Themen"); "topic" -> label("Topic detail", "Themendetails"); else -> label("Skill detail", "Fähigkeit im Detail") }, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 }
-                if (screen == "progress") {                    if (!fresh) Text(label("Showing your last saved progress. Refresh when online.", "Dein zuletzt gespeicherter Lernstand wird angezeigt. Aktualisiere ihn, wenn du online bist."))
+                if (screen == "progress") {
+                    if (!fresh) Text(label("Showing your last saved progress. Refresh when online.", "Dein zuletzt gespeicherter Lernstand wird angezeigt. Aktualisiere ihn, wenn du online bist."))
                     LearnerButton(label("Refresh", "Aktualisieren"), !busy) { run {} }
                 }
                 if (screen == "home") {

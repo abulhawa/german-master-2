@@ -43,33 +43,33 @@ data class NativeGuestState(val version:Int=1,val started:Boolean=false,val inde
 
 /** Separate local guest record. Never supplies an identity, account outbox or confirmed mastery. */
 class NativeGuestStore(private val path:File) {
-    companion object {private val temporary=mutableMapOf<String,NativeGuestState>()}
     private val pending=AtomicFile(File(path.path+".save"))
-    val legacy get()=path.exists()
     fun read():NativeGuestState {
-        temporary[path.path]?.let{return it}
         val source=if(pending.baseFile.exists())pending else AtomicFile(path)
         val value=try {ContractReader.json.decodeFromString<NativeGuestState>(source.openRead().use {it.readBytes().toString(Charsets.UTF_8)})}
             catch(_:java.io.FileNotFoundException){NativeGuestState()}
         require(value.version==1 && value.index>=0 && value.graded>=0 && value.correct in 0..value.graded)
-        temporary[path.path]=value;return value
+        return value
     }
     fun write(state:NativeGuestState) {
-        if(state.saveRequested) {
-            val stream=pending.startWrite()
-            try {stream.write(ContractReader.json.encodeToString(state).toByteArray());pending.finishWrite(stream)}
-            catch(error:Exception){pending.failWrite(stream);throw error}
+        val target = if (state.saveRequested) pending else AtomicFile(path)
+        val stream = target.startWrite()
+        try {
+            stream.write(ContractReader.json.encodeToString(state).toByteArray())
+            target.finishWrite(stream)
+        } catch (error: Exception) {
+            target.failWrite(stream)
+            throw error
         }
-        temporary[path.path]=state
     }
-    fun discard(){pending.delete();AtomicFile(path).delete();temporary[path.path]=NativeGuestState()}
+    fun discard(){pending.delete();AtomicFile(path).delete()}
     fun authorize(){write(read().copy(saveRequested=true))}
 }
 
 internal fun nativeGuestAnsweredAt(now:Instant=Instant.now()):String = now.truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString()
 
 @Composable
-fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)->Unit,continueSaved:(()->Unit)?=null) {
+fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)->Unit,continueSaved:(()->Unit)?=null, embedded:Boolean=false) {
     val context=LocalContext.current
     val legacyContent=remember {ContractReader.json.decodeFromString<GuestStarterContent>(context.assets.open("starter.json").bufferedReader().use {it.readText()})}
     val store=remember(path){NativeGuestStore(path)}
@@ -77,116 +77,139 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     val preferences=remember {context.getSharedPreferences("gm-v2-practice-preferences",android.content.Context.MODE_PRIVATE)}
     var level by remember {mutableStateOf(preferences.getString("level","B1")!!)}
     var learningContext by remember {mutableStateOf(if(NativeReleaseCapabilities.workplacePractice)preferences.getString("context","general")!! else "general")}
-    var selectedTopic by remember {mutableStateOf<String?>(null)}
+    var selectedTopic by rememberSaveable {mutableStateOf<String?>(null)}
+    var filterLevel by rememberSaveable {mutableStateOf("")}
+    var filterType by rememberSaveable {mutableStateOf("")}
+    var filterChanged by remember {mutableStateOf(false)}
     val bundle=remember {ContractReader.json.decodeFromString<NativeGuestBundle>(context.assets.open("practice.json").bufferedReader().use{it.readText()})}
-    val packs=bundle.packs.filter {it.level==level && it.learningContext==learningContext}
+    val packs=bundle.packs.filter {(if (embedded) filterLevel.isEmpty() || it.level == filterLevel else it.level == level) && it.learningContext == learningContext}
     var state by remember(store){mutableStateOf(loaded.getOrDefault(NativeGuestState()))}
     var failed by remember {mutableStateOf(false)}
     var screen by rememberSaveable {mutableStateOf(if(state.saveRequested&&state.started)"practice" else "home")}
     var returnTo by rememberSaveable {mutableStateOf("home")}
-    var closing by remember {mutableStateOf(store.legacy)}
-    var destination by remember {mutableStateOf("home")}
-    val content=GuestStarterContent(state.session ?: legacyContent.session,legacyContent.suggestions + bundle.packs.flatMap {it.suggestions.entries}.associate {it.toPair()},bundle.packs.flatMap {it.rubrics}+legacyContent.rubrics)
+    var practiceOrigin by rememberSaveable {mutableStateOf("home")}
+    val session = state.session ?: legacyContent.session
+    val rubrics = if (session.contentReleaseId == legacyContent.session.contentReleaseId) legacyContent.rubrics
+        else bundle.packs.flatMap { it.rubrics }
+    val content=GuestStarterContent(session,legacyContent.suggestions + bundle.packs.flatMap {it.suggestions.entries}.associate {it.toPair()},rubrics)
     val scroll=rememberScrollState()
-    LaunchedEffect(state.index,state.feedback,screen,closing) {scroll.scrollTo(0)}
+    LaunchedEffect(state.index,state.feedback,screen) {scroll.scrollTo(0)}
     fun text(en:String,de:String)=if(german)de else en
     fun commit(next:NativeGuestState):Boolean = try {store.write(next);state=next;failed=false;true}catch(_:Exception){failed=true;false}
     @Composable fun primary(label:String,enabled:Boolean=true,action:()->Unit) {
         StudyPrimary(label,enabled,action)
     }
     @Composable fun section(content:@Composable ColumnScope.()->Unit) {
-        // The imported Android UI used an elevated, padded practice card.
-        ElevatedCard(modifier=Modifier.fillMaxWidth(),elevation=CardDefaults.elevatedCardElevation(defaultElevation=6.dp)) {
-            Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
-        }
+        StudyPanel(content)
     }
     val active=state.started && state.index<content.session.questions.size
     val focused=screen=="practice"
-    fun start(reviewCurrent:Boolean=false) {
+    fun exerciseType(exercise: Exercise): String = when (exercise) {
+        is ExerciseChoice -> "choice"
+        is ExerciseGapChoice -> "gap_choice"
+        is ExerciseWordOrder -> "word_order"
+        is ExerciseMatching -> "matching"
+        else -> ""
+    }
+    fun start(reviewCurrent:Boolean=false, topic:String?=selectedTopic, advance:Boolean=false) {
         if(loaded.isFailure)return
-        if(active) { screen="practice";closing=false;return }
-        val available=packs.filter {selectedTopic==null || it.topicId==selectedTopic}
-        val questions=selectNativeGuestQuestions(available.flatMap {it.session.questions},if(reviewCurrent)state.session?.questions else null)
-        if(questions.isNotEmpty() && commit(NativeGuestState(started=true,session=available.first().session.copy(id=UUID.randomUUID().toString(),questions=questions)))) {closing=false;screen="practice"}
+        practiceOrigin = screen
+        if(active && !advance) { screen="practice";return }
+        val available=packs.filter {topic==null || it.topicId==topic}
+        val eligible = available.flatMap { it.session.questions }
+            .filter { !embedded || exerciseType(it.exercise).let { type -> type.isNotEmpty() && (filterType.isEmpty() || type == filterType) } }
+        val previous = content.session.questions.getOrNull(state.index)?.exercise?.id
+        val questions = if (embedded) {
+            val alternatives = eligible.filter { it.exercise.id != previous }
+            (alternatives.ifEmpty { eligible }).randomOrNull()?.let { listOf(it.copy(id=UUID.randomUUID().toString())) }.orEmpty()
+        } else selectNativeGuestQuestions(eligible, if(reviewCurrent)state.session?.questions else null)
+        if(questions.isNotEmpty() && commit(NativeGuestState(started=true,session=available.first().session.copy(id=UUID.randomUUID().toString(),questions=questions)))) {filterChanged=false;screen="practice"}
+    }
+    LaunchedEffect(filterLevel, filterType, selectedTopic) {
+        if (embedded && (!active || filterChanged && state.draft == null && state.feedback == null)) start(advance = true)
+        else if (embedded && screen == "home") start()
     }
     val startLabel=when {
         !state.started -> text("Start practice","Übung starten")
-        active -> text("Continue session","Übung fortsetzen")
+        active -> text("Continue practice","Übung fortsetzen")
         else -> text("Review these questions","Diese Aufgaben wiederholen")
     }
-    fun leave(next:String) {if(focused&&active){destination=next;closing=true}else{if(state.started && !active){store.discard();state=NativeGuestState()};screen=next}}
-    fun openAccount() {returnTo=screen;leave("account")}
+    fun openAccount() {returnTo=screen;screen="account"}
     fun save(mode:String) {try {store.authorize();state=store.read();account(mode)}catch(_:Exception){failed=true}}
-    fun discard() {try {store.discard();state=NativeGuestState();closing=false;screen=destination}catch(_:Exception){failed=true}}
-    if(closing) {
-        AlertDialog(onDismissRequest={closing=false;screen=if(state.started)"practice" else "home"},
-            title={Text(text("Save your progress?","Fortschritt speichern?"))},
-            text={Column {Text(text("Without an account, this practice will be lost when you leave.","Ohne Konto geht diese Übung beim Verlassen verloren."))
-                TextButton(onClick={save("register")}){Text(text("Create account","Konto erstellen"))}
-                TextButton(onClick={save("sign-in")}){Text(text("Sign in","Anmelden"))}
-                if(failed)Text(text("Could not save. Try again.","Speichern fehlgeschlagen. Versuche es erneut."))}},
-            confirmButton={TextButton(onClick={discard()}){Text(text("Leave without saving","Ohne Speichern verlassen"))}},
-            dismissButton={TextButton(onClick={closing=false;screen=if(state.started)"practice" else "home"}){Text(text("Keep practising","Weiter üben"))}})
-    }
     fun backToPractice() {screen=if(active && returnTo=="practice")"practice" else "home"}
-    BackHandler(enabled=screen!="home") {
+    BackHandler(enabled=!embedded && screen!="home") {
         when {
-            focused && active -> {destination="home";closing=true}
+            focused -> screen=practiceOrigin
             screen=="downloads" -> screen="account"
             screen=="account" && returnTo=="practice" && active -> screen="practice"
             else -> screen="home"
         }
     }
     Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets.safeDrawing,containerColor=MaterialTheme.colorScheme.background,
-        bottomBar={if(!focused) LearnerNavigation(screen,german) {returnTo="home";screen=it}}) {insets->
-        Column(Modifier.padding(insets).widthIn(max=720.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
-            if(!focused) StudyHeader(german,{openAccount()},showGrammar=screen!="account"&&screen!="downloads")
-            else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                TextButton(onClick={leave("home")}){Text(text("Close practice","Übung schließen"))}
-                if(active) Text(text("Question ${state.index+1}","Aufgabe ${state.index+1}"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick={openAccount()}){Text(text("Account","Konto"))}
+        bottomBar={if(!embedded && !focused) LearnerNavigation(screen,german) {returnTo="home";screen=it}}) {insets->
+        Column(Modifier.padding(insets).widthIn(max=720.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            if(!embedded && !focused) StudyHeader(german,{openAccount()},showGrammar=screen!="account"&&screen!="downloads")
+            if(focused) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                if(!embedded) TextButton(onClick={screen=practiceOrigin}){Text(text("Close practice","Übung schließen"))}
+
+                if(!embedded) TextButton(onClick={openAccount()}){Text(text("Account","Konto"))}
+            }
+            if (embedded) {
+                val all = text("All", "Alle")
+                PracticeFilter(text("Level", "Niveau"), filterLevel, listOf("" to all, "B1" to "B1", "B2" to "B2")) {
+                    filterLevel = it; filterType = ""; selectedTopic = null; filterChanged = true
+                }
+                val typeOptions = listOf("choice" to text("Multiple choice", "Auswahl"), "gap_choice" to text("Gap choice", "Lückenauswahl"),
+                    "word_order" to text("Word order", "Wortstellung"), "matching" to text("Matching", "Zuordnung"))
+                PracticeFilter(text("Question type", "Aufgabentyp"), filterType, listOf("" to all) +
+                    typeOptions.filter { (type, _) -> packs.any { pack -> pack.session.questions.any { exerciseType(it.exercise) == type } } }) {
+                    filterType = it; selectedTopic = null; filterChanged = true
+                }
+                val topics = packs.filter { pack -> filterType.isEmpty() || pack.session.questions.any { exerciseType(it.exercise) == filterType } }
+                    .distinctBy { it.topicId }.map { it.topicId to if (german) it.title.de else it.title.en }
+                PracticeFilter(text("Topics", "Themen"), selectedTopic.orEmpty(), listOf("" to all) + topics) {
+                    selectedTopic = it.ifEmpty { null }; filterChanged = true
+                }
             }
             if(focused) GrammarReferenceButton(german)
+            if (focused && active && state.feedback == null) {
+                    TextButton(onClick={if(embedded) start(advance = true) else commit(state.copy(index=state.index+1,draft=null,order=emptyList(),assisted=false,skippedIndices=state.skippedIndices+state.index))}){Text(text("Skip","Überspringen"))}
+            }
             when(screen) {
                 "home" -> {
-                    StudyPageTitle(text("Practice","Üben"))
-                    if(state.started) {
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            listOf(state.correct.toString() to text("Correct","Richtig"),state.graded.toString() to text("Answered","Beantwortet")).forEach { (value,caption) ->
-                                ElevatedCard(modifier=Modifier.weight(1f)) {
-                                    Column(Modifier.fillMaxWidth().padding(12.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
-                                        Text(value,style=MaterialTheme.typography.titleMedium)
-                                        Text(caption,style=MaterialTheme.typography.labelSmall)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    StudyPageTitle(text("Your German practice","Deine Deutschübungen"))
                     section {
                         StudyEyebrow(level+text(" · "," · ")+if(learningContext=="work")text("German for work","Deutsch im Beruf")else text("General German","Allgemeines Deutsch"))
-                        Text(text("Your German practice","Deine Deutschübungen"),style=MaterialTheme.typography.titleLarge)
                         primary(startLabel,loaded.isSuccess){start(state.started)}
-                        Text(text("Without an account, leaving practice loses unsaved work.","Ohne Konto gehen beim Verlassen nicht gespeicherte Übungen verloren."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick={screen="topics"}){Text(text("View topics","Themen ansehen"))}
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                        TextButton(onClick={screen="topics"}){Text(text("View topics","Themen ansehen"))}
+                    }
                 }
                 "topics" -> {
                     StudyPageTitle(text("Topics","Themen"))
-                    packs.distinctBy {it.topicId}.forEach {pack -> OutlinedButton(onClick={selectedTopic=pack.topicId}){Text((if(selectedTopic==pack.topicId)"* " else "")+(if(german)pack.title.de else pack.title.en))} }
-                    primary(text("Start practice","Übung starten"),loaded.isSuccess){start()}
+                    packs.groupBy { it.topicId }.forEach { (id, pages) ->
+                        val title = pages.first().title
+                        val count = pages.sumOf { it.session.questions.size }
+                        StudyTopicRow(if(german) title.de else title.en, text("$count questions", "$count Aufgaben"), {
+                            if (!active) selectedTopic = id
+                            start(topic = id)
+                        }, loaded.isSuccess)
+                    }
                 }
                 "progress","account","downloads" -> {
                     StudyPageTitle(when(screen){"progress"->text("Progress","Fortschritt");"downloads"->text("Downloads","Downloads");else->text("Settings","Einstellungen")})
                     if(screen=="account") {
                         StudyAppearanceSettings(german,language)
                         SettingsGroup(text("Practice preferences","Übungseinstellungen")) {
-                        LearnerButton(text("Level","Niveau")+": "+level,true){level=if(level=="B1")"B2" else "B1";selectedTopic=null;preferences.edit().putString("level",level).apply()}
-                        if(NativeReleaseCapabilities.workplacePractice) LearnerButton(text("Practice","Übung")+": "+(if(learningContext=="work")text("German for work","Deutsch im Beruf")else text("General German","Allgemeines Deutsch")),true){learningContext=if(learningContext=="general")"work" else "general";selectedTopic=null;preferences.edit().putString("context",learningContext).apply()}
+                        PracticeLevelSetting(level,german,true) { chosen -> level=chosen;selectedTopic=null;preferences.edit().putString("level",level).apply()}
+                        if(NativeReleaseCapabilities.workplacePractice) SettingsRow(text("Practice","Übung"),if(learningContext=="work")text("German for work","Deutsch im Beruf")else text("General German","Allgemeines Deutsch")){learningContext=if(learningContext=="general")"work" else "general";selectedTopic=null;preferences.edit().putString("context",learningContext).apply()}
                         }
                         Text(text("Account","Konto"),style=MaterialTheme.typography.titleLarge)
                     }
                     section {
-                        Text(if(screen=="account") text("Sign in to keep your progress.","Melde dich an, um deinen Lernstand zu behalten.") else text("This page requires an account. Sign in or create an account to continue.","Für diese Seite brauchst du ein Konto. Melde dich an oder erstelle ein Konto, um fortzufahren."),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
+                        if(screen!="account") Text(text("This page requires an account. Sign in or create an account to continue.","Für diese Seite brauchst du ein Konto. Melde dich an oder erstelle ein Konto, um fortzufahren."),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
+                        if(screen=="account" && active) SettingsRow(text("Save progress","Fortschritt speichern")) { save("sign-in") }
                         primary(text("Sign in","Anmelden")){account("sign-in")}
                         OutlinedButton(onClick={account("register")},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(text("Create account","Konto erstellen"))}
                         TextButton(onClick={backToPractice()}){Text(text("Back to practice","Zurück zur Übung"))}
@@ -200,14 +223,12 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                         Text(text("Review this set or choose another topic. Questions are not repeated automatically.","Wiederhole dieses Paket oder wähle ein anderes Thema. Aufgaben werden nicht automatisch wiederholt."),color=MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(text("${state.graded} answered · ${content.session.questions.size-state.graded} skipped","${state.graded} beantwortet · ${content.session.questions.size-state.graded} übersprungen"),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
                         Text(text("${state.correct} correct","${state.correct} richtig"))
-                        primary(text("Save progress","Fortschritt speichern")){save("register")}
+                        if(!embedded) primary(text("Save progress","Fortschritt speichern")){save("register")}
                         OutlinedButton(onClick={screen="topics"},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(text("Choose another topic","Anderes Thema wählen"))}
-                        TextButton(onClick={destination="home";discard()}){Text(text("Finish","Abschließen"))}
+                        TextButton(onClick={screen="home"}){Text(text("Finish","Abschließen"))}
                     }
                 } else if(loaded.isSuccess) {
-                section {
                 val exercise=content.session.questions[state.index].exercise
-                LinearProgressIndicator(progress={state.index.toFloat()/content.session.questions.size},modifier=Modifier.fillMaxWidth().height(4.dp),trackColor=MaterialTheme.colorScheme.outlineVariant)
                 PracticeHeading(exercise.prompt,exercise.id)
                 if(exercise !is ExerciseShortAnswer) Text(if(german)exercise.instruction.de else exercise.instruction.en)
                 val feedback=state.feedback
@@ -266,19 +287,31 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                     }
                     TextButton(onClick={commit(state.copy(assisted=true))}){Text(text("Hint","Hinweis"))}
                     if(state.assisted) Text(if(german)exercise.hint.de else exercise.hint.en)
-                    TextButton(onClick={commit(state.copy(index=state.index+1,draft=null,order=emptyList(),assisted=false,skippedIndices=state.skippedIndices+state.index))}){Text(text("Skip","Überspringen"))}
                 } else {
                     StudyFeedback(feedback.outcome=="correct",true,german,
                         state.draft?.let {foundationAnswerText(it,exercise)},foundationAnswerText(feedback.acceptedAnswer,exercise),
                         if(german)feedback.explanation.de else feedback.explanation.en,false,feedback.completedAnswer) {
-                        commit(state.copy(index=state.index+1,draft=null,order=emptyList(),feedback=null,assisted=false))
+                        if(embedded) start(advance = true) else commit(state.copy(index=state.index+1,draft=null,order=emptyList(),feedback=null,assisted=false))
                     }
                 }
-                } // legacy practice card
                 }
             }
             if(loaded.isFailure) Text(text("Saved practice could not be read. It has been preserved.","Gespeicherte Übungen konnten nicht gelesen werden und bleiben erhalten."),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
             if(failed) Text(text("Could not save on this device. Your last saved work is preserved. Try again.","Speichern fehlgeschlagen. Zuletzt gespeicherte Übungen bleiben erhalten. Versuche es erneut."),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
+        }
+    }
+}
+
+
+@Composable
+private fun PracticeFilter(label: String, value: String, choices: List<Pair<String, String>>, select: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        SettingsRow(label, choices.firstOrNull { it.first == value }?.second) { expanded = true }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { (key, name) ->
+                DropdownMenuItem(text = { Text(name) }, onClick = { expanded = false; select(key) })
+            }
         }
     }
 }

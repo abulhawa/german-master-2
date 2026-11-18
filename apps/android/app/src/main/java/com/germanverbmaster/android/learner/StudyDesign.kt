@@ -124,12 +124,14 @@ internal fun StudyTopicRow(title: String, detail: String? = null, action: (() ->
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    if (action == null) Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { body() }
-    else TextButton(onClick = action, enabled = enabled, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(vertical = 14.dp, horizontal = 0.dp), modifier = Modifier.fillMaxWidth()) {
-        body()
-        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+    Column(Modifier.fillMaxWidth()) {
+        if (action == null) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { body() }
+        else TextButton(onClick = action, enabled = enabled, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(vertical = 8.dp, horizontal = 0.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            body()
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable

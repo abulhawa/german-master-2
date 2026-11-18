@@ -109,7 +109,7 @@ describe('Home screen handoff', () => {
     fireEvent.change(await screen.findByLabelText('Your answer'), {target:{value:'preserved draft'}});
     expect(screen.queryByRole('navigation')).toBeNull();
     fireEvent.click(screen.getByRole('button', {name:'Close practice'}));
-    fireEvent.click(screen.getByRole('button', {name:'Save and return Home'}));
+
     fireEvent.click(screen.getByRole('button', {name: /Account|Settings/, exact:true}));
     expect(await screen.findByRole('heading', {name:'Settings',level:1,exact:true})).toHaveFocus();
     expect(screen.getByRole('link',{name:'Request account deletion'})).toHaveAttribute('href','/delete-account');
@@ -160,7 +160,7 @@ describe('Home screen handoff', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try something new' }));
     await screen.findByLabelText('Your answer');
     fireEvent.click(screen.getByRole('button', { name: 'Close practice' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save and return Home' }));
+
     expect(screen.getByRole('button', { name: 'Continue practice' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Continue practice' }));
     await screen.findByLabelText('Your answer');
@@ -198,33 +198,25 @@ it('sign-out choices require explicit removal and resume retained work only for 
   expect(localStorage.getItem(PROFILE_PENDING_KEY)).toBe('');expect(api.saveProfile).not.toHaveBeenCalled();
   remount.unmount();await db.delete();
 });
-it("Close preserves assisted drafts; partial completion retries the frozen request after restart", async () => {
+it("Close preserves assisted drafts without completing a session", async () => {
   const api = apiFixture();
-  api.complete = vi.fn(async (sessionId, request) => ({apiVersion:'v2',requestId:request.requestId,sessionId,mode:request.mode,plannedCount:5,gradedCount:0,skippedCount:0,correctCount:0,completedAt:'2026-10-05T10:00:00Z'}));
-  vi.mocked(api.complete).mockRejectedValueOnce(Error('response lost'));
   const rendered = render(<LearnerJourney api={api} />);
   await waitFor(() => expect(screen.getByText('Start short practice')).toBeEnabled());
   fireEvent.click(screen.getByText('Start short practice'));
   fireEvent.change(await screen.findByLabelText('Your answer'), {target:{value:'saved draft'}});
   fireEvent.click(screen.getByText('Hint'));
   const before = readJourney(localStorage).practice!;
+  expect(screen.queryByRole('progressbar')).toBeNull();
   fireEvent.click(screen.getByText('Close practice'));
-  expect(await screen.findByText('Keep practising')).toBeVisible();
-  fireEvent.click(screen.getByText('Keep practising'));
-  expect(await screen.findByLabelText('Your answer')).toHaveValue('saved draft');
+  expect(screen.queryByText('End this session?')).toBeNull();
+  expect(readJourney(localStorage).practice).toEqual(before);
   expect(api.complete).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Close practice')); fireEvent.click(screen.getByText('End session'));
-  await screen.findByText('Try saving session again');
-  const frozen = readJourney(localStorage).practice!.completion!;
-  expect(frozen.mode).toBe('partial');
-  expect(readJourney(localStorage).practice).toMatchObject({draft:before.draft,assisted:before.assisted});
   rendered.unmount(); render(<LearnerJourney api={api} />);
-  fireEvent.click(await screen.findByText('Try saving session again'));
-  await screen.findByText('Session saved to your progress.');
-  expect(api.complete).toHaveBeenLastCalledWith(session.id,frozen);
-  expect(readJourney(localStorage).practice!.draft).toEqual(before.draft);
+  fireEvent.click(await screen.findByText('Continue practice'));
+  expect(await screen.findByLabelText('Your answer')).toHaveValue('saved draft');
   expect(api.submit).not.toHaveBeenCalled(); expect(api.expose).not.toHaveBeenCalled();
 });
+
 it("continues into a fresh batch after retry-safe full completion", async () => {
   const api = apiFixture();
   let loseCompletion = true;
@@ -241,12 +233,12 @@ it("continues into a fresh batch after retry-safe full completion", async () => 
   fireEvent.click(screen.getByRole("button", {name:"Check answer"}));
   await screen.findByRole("button", {name:"Continue",exact:true});
   fireEvent.click(screen.getByRole("button", {name:"Continue",exact:true}));
-  await screen.findByText("Try saving session again");
+  await screen.findByText("Next question");
   const frozen = readJourney(localStorage).practice!.completion!;
   expect(frozen.mode).toBe("full");
   expect(api.createSession).toHaveBeenCalledTimes(1);
   loseCompletion = false;
-  fireEvent.click(screen.getByRole("button", {name:"Try saving session again"}));
+  fireEvent.click(screen.getByRole("button", {name:"Next question"}));
   await waitFor(() => expect(api.createSession).toHaveBeenCalledTimes(2));
   expect(api.complete).toHaveBeenNthCalledWith(1, session.id, frozen);
   expect(api.complete).toHaveBeenNthCalledWith(2, session.id, frozen);
@@ -264,7 +256,7 @@ it("keeps the saved-progress warning after local practice saves until a successf
   fireEvent.click(await screen.findByRole("button",{name:"Start short practice"}));
   fireEvent.change(await screen.findByLabelText("Your answer"),{target:{value:"locally saved draft"}});
   fireEvent.click(screen.getByRole("button",{name:"Close practice"}));
-  fireEvent.click(screen.getByRole("button",{name:"Save and return Home"}));
+
   fireEvent.click(screen.getByRole("button",{name:"Progress"}));
   expect(screen.getByText("Showing your last saved progress. Try refreshing when online.")).toBeVisible();
   fireEvent.click(screen.getByRole("button",{name:"Refresh progress"}));
@@ -286,32 +278,21 @@ it("keeps a failed refresh visible when background profile loading finishes late
   await waitFor(() => expect(readJourney(localStorage).confirmed).not.toBeNull());
   expect(screen.queryByText(message)).toBeNull();
 });
-it.each(['freeze','receipt'])("completion %s save failure preserves practice and retries explicitly", async failure => {
+it("Back needs no completion write when device storage becomes unavailable", async () => {
   const api = apiFixture();
   let fail = false;
   const storage = {getItem:(key:string)=>localStorage.getItem(key),setItem:(key:string,value:string)=>{if(fail) throw Error('disk full'); localStorage.setItem(key,value);}};
-  api.complete = vi.fn(async (sessionId,request)=>{
-    if(failure === 'receipt') fail = true;
-    return {apiVersion:'v2',requestId:request.requestId,sessionId,mode:request.mode,plannedCount:5,gradedCount:0,skippedCount:0,correctCount:0,completedAt:'2026-10-05T10:00:00Z'};
-  });
   render(<LearnerJourney api={api} storage={storage} />);
   await waitFor(()=>expect(screen.getByText('Start short practice')).toBeEnabled());
   fireEvent.click(screen.getByText('Start short practice')); await screen.findByLabelText('Your answer');
+  const saved = readJourney(localStorage).practice;
+  fail = true;
   fireEvent.click(screen.getByText('Close practice'));
-  if(failure === 'freeze') fail = true;
-  fireEvent.click(screen.getByText('End session'));
-  await screen.findByText(/Your answer could not be saved on this device/);
-  expect(api.complete).toHaveBeenCalledTimes(failure === 'freeze' ? 0 : 1);
-  expect(readJourney(localStorage).practice!.completionReceipt).toBeUndefined();
-  fail = false;
-  if(failure === 'receipt') {
-    const frozen = readJourney(localStorage).practice!.completion;
-    api.complete = vi.fn(async (sessionId,request)=>({apiVersion:'v2',requestId:request.requestId,sessionId,mode:request.mode,plannedCount:5,gradedCount:0,skippedCount:0,correctCount:0,completedAt:'2026-10-05T10:00:00Z'}));
-    fireEvent.click(screen.getByText('Try saving session again'));
-    await screen.findByText('Session saved to your progress.');
-    expect(api.complete).toHaveBeenCalledWith(session.id,frozen);
-  }
+  expect(screen.queryByText('End this session?')).toBeNull();
+  expect(api.complete).not.toHaveBeenCalled();
+  expect(readJourney(localStorage).practice).toEqual(saved);
 });
+
 it("Enter checks typed answers once, ignores composition and keeps feedback for explicit continuation", async () => {
   const api = apiFixture();
   render(<LearnerJourney api={api} />);
@@ -616,7 +597,7 @@ describe("isolated learner journey", () => {
     await screen.findByLabelText("Your answer");
     expect(api.createFocusedSession).toHaveBeenCalledWith(expect.objectContaining({ questionCount: 5, focus: { type: "topic", id: catalog.topics[0].id } }));
     const saved = readJourney(localStorage).practice!.request;
-    fireEvent.click(screen.getByText("Close practice")); fireEvent.click(screen.getByText("Save and return Home"));
+    fireEvent.click(screen.getByText("Close practice"));
     fireEvent.click(screen.getByRole("button", { name: "Topics" }));
     fireEvent.click(screen.getByRole("button", { name: "German in everyday work" }));
     fireEvent.click(screen.getByRole("button", { name: "Dative after mit" }));
@@ -691,7 +672,7 @@ describe("isolated learner journey", () => {
     expect(readJourney(localStorage).practice).toMatchObject({index:0});
     await waitFor(() => expect(api.sync).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", {name:"Close practice"}));
-    fireEvent.click(await screen.findByRole("button", {name:"Save and return Home"}));
+
     await waitFor(() => expect(screen.getByRole("button", {name:"Progress",exact:true})).toBeEnabled());
     fireEvent.click(screen.getByText("Progress"));
     expect(screen.getByText("Plural of Beruf")).toBeInTheDocument();
@@ -747,7 +728,7 @@ describe("isolated learner journey", () => {
     fireEvent.click(screen.getByText("Check answer"));
     await screen.findByRole("alert"); expect(screen.queryByText("Continue")).not.toBeInTheDocument();
     api.targets = vi.fn().mockRejectedValue(Error("offline"));
-    fireEvent.click(screen.getByText("Close practice")); fireEvent.click(screen.getByText("Save and return Home")); fireEvent.click(screen.getByText("Progress"));
+    fireEvent.click(screen.getByText("Close practice"));  fireEvent.click(screen.getByText("Progress"));
     await screen.findByRole("alert"); expect(screen.getByText("Plural of Beruf")).toBeInTheDocument();
   });
 });

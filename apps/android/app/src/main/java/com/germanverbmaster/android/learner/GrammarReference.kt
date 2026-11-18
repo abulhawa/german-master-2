@@ -21,14 +21,14 @@ import androidx.compose.ui.unit.dp
 /** Bundled read-only reference, independent of authentication and practice state. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GrammarReferenceButton(german:Boolean,enabled:Boolean=true) {
+internal fun GrammarReferenceButton(german:Boolean,enabled:Boolean=true,compact:Boolean=false) {
     val context=LocalContext.current
     val data=remember(context) {readGrammarReference(context)}
     var open by rememberSaveable {mutableStateOf(false)}
     var selected by rememberSaveable {mutableStateOf<String?>(null)}
     var query by rememberSaveable {mutableStateOf("")}
     fun label(en:String,de:String)=if(german)de else en
-    OutlinedButton(onClick={selected=null;query="";open=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+    OutlinedButton(onClick={selected=null;query="";open=true},enabled=enabled,modifier=(if(compact) Modifier else Modifier.fillMaxWidth()).heightIn(min=48.dp)) {
         Icon(Icons.AutoMirrored.Outlined.MenuBook,contentDescription=null,modifier=Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp));Text(label("Grammar","Grammatik"))
     }

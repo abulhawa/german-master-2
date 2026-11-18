@@ -1,5 +1,61 @@
 # German Master 2.0 current checkpoint
 
+## Continuous Practice and compact layouts — 18 November 2026
+
+Owner removed the learner-facing session concept. Signed-in Practice now has
+a compact Back / Grammar / Skip toolbar, without a question counter, batch
+progress bar, end-session dialog, batch summary or local discard controls.
+Back preserves the saved draft. Internal batches, completion receipts and
+retry/account protections remain. Signed-out drafts persist locally without
+authorizing account transfer; finite-pool exhaustion remains explicit.
+
+Practice padding/gaps are reduced. Topic rows group their divider with their
+content and use smaller vertical padding, retaining readable counts and touch
+targets. Web has the corresponding continuous-practice and compact-topic changes.
+No full legacy-shell restoration is claimed by this Practice/layout slice.
+
+Verification: 15 focused native tests and Android lint passed; all 63 tests in
+the affected web journey/guest files passed. Web type checks and learner-product
+build passed. Final topic-spacing edits are visual changes, checked by the
+configured preview assembly/device readback rather than another broad test run.
+Older native tests which assert obsolete session/guest dialogs still require
+alignment; this is not a claim that the entire historical suite passes.
+Configured preview assembly passed. The same-signature preview was replaced
+using `adb install -r` and launched on the Legion's USB-connected Pixel.
+Physical readback verified the compact question toolbar without the counter or
+progress bar, Back returning without an end dialog, and compact Topics rows.
+Final Home says "Ready to practise?" and Topics no longer mentions sessions or
+discard. The store application's update timestamp remains unchanged.
+The latest launch displays the existing refresh/save warning; cached practice
+and catalog remain available. Loading/refresh diagnosis and the full legacy-shell
+restoration remain unfinished. No answer was submitted during the UI readback.
+Web changes are local only; no production deployment or Play action occurred.
+
+## Preview installation and corrected owner scope — 18 November 2026
+
+Installed exact `feature/legacy-android-shell-low-typing` head `166cdad7` on
+the USB-connected Pixel from the Legion laptop using the configured
+learnerPreview APK. Production public configuration guard and assembly passed.
+The preview signing certificate matched; replacement installation and foreground
+launch succeeded. Existing preview installation date and saved B2 home were
+retained; the separate store application's update timestamp was unchanged.
+Focused tests/lint were interrupted after the owner rejected the resulting UI;
+do not report these checks as passed.
+
+Owner clarified: retain the entire original legacy application UI and behavior,
+including flashcards, B2 and Account. Replace only the existing Practice tab's
+content with the new question interactions. Do not add a tab or substitute the
+v2 learner shell. This supersedes the installed branch's guest-card-only styling.
+
+The unfinished legacy-entry attempt is preserved in a private patch and is
+excluded from the active changes. It has NOT been installed. In
+particular, the imported account/sync provider is disabled in GM2; the older
+loopback preview provider restores dependency construction, not functioning
+account/sync. Do not ship that placeholder as preservation of old functionality.
+Next resolve the legacy-screen service wiring while preserving data and account
+boundaries, then check all legacy tabs and Practice before another installation.
+No uninstall, data clear, store build/upload or production change occurred.
+
 ## Legacy typing conversion live — 5 November 2026
 
 **Completed and deployed.** PR [#33](https://github.com/abulhawa/german-master-2/pull/33)
