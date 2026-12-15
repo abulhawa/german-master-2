@@ -51,6 +51,13 @@ internal data class PreviewWordOrderRevision(
 internal fun hasRepeatedWordBank(exercise: Exercise): Boolean =
     exercise is ExerciseWordOrder && exercise.prompt.split(" / ") == exercise.tokens.map { it.text }
 
+internal const val B2_WORD_ORDER_INTERVAL = 5
+
+internal fun previewB2WordOrder(pack: NativeGuestPack, position: Int): Question? =
+    if (position % B2_WORD_ORDER_INTERVAL == 0) {
+        pack.session.questions[(position / B2_WORD_ORDER_INTERVAL) % pack.session.questions.size]
+    } else null
+
 private fun matchesLegacyMode(pack: NativeGuestPack, mode: PracticeMode): Boolean = when (mode) {
     PracticeMode.ALL -> true
     PracticeMode.NOUNS -> pack.topicId in setOf(
@@ -77,7 +84,8 @@ internal fun selectNativeGuestQuestions(eligible:List<Question>,review:List<Ques
 data class NativeGuestState(val version:Int=1,val started:Boolean=false,val index:Int=0,val draft:Answer?=null,val order:List<String> = emptyList(),
     val feedback:Evaluation?=null,val graded:Int=0,val correct:Int=0,val assisted:Boolean=false,
     val session:Session?=null,val attempts:List<GuestAttempt> = emptyList(),val deviceId:String=UUID.randomUUID().toString(),
-    val saveRequested:Boolean=false,val saveSubject:String?=null,val skippedIndices:List<Int> = emptyList(),val attemptIndices:List<Int> = emptyList())
+    val saveRequested:Boolean=false,val saveSubject:String?=null,val skippedIndices:List<Int> = emptyList(),val attemptIndices:List<Int> = emptyList(),
+    val b2PreviewPosition: Int = 0)
 
 /** Separate local guest record. Never supplies an identity, account outbox or confirmed mastery. */
 class NativeGuestStore(private val path:File) {
@@ -128,6 +136,11 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
             ContractReader.json.decodeFromString<PreviewWordOrderRevision>(it.readText())
         }
     }
+    val previewB2 = remember(legacyFilter != null) {
+        if (legacyFilter == null) null else context.assets.open("b2-word-order.json").bufferedReader().use {
+            ContractReader.json.decodeFromString<NativeGuestPack>(it.readText())
+        }
+    }
     val packs = bundle.packs.filter { pack ->
         pack.learningContext == learningContext && if (legacyFilter != null) {
             (legacyFilter.second == null || pack.level == legacyFilter.second) && matchesLegacyMode(pack, legacyFilter.first)
@@ -142,7 +155,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     var practiceOrigin by rememberSaveable {mutableStateOf("home")}
     val session = state.session ?: legacyContent.session
     val rubrics = if (session.contentReleaseId == legacyContent.session.contentReleaseId) legacyContent.rubrics
-        else bundle.packs.flatMap { it.rubrics } + listOfNotNull(previewRevision?.rubric)
+        else bundle.packs.flatMap { it.rubrics } + listOfNotNull(previewRevision?.rubric) + previewB2?.rubrics.orEmpty()
     val content=GuestStarterContent(session,legacyContent.suggestions + bundle.packs.flatMap {it.suggestions.entries}.associate {it.toPair()},rubrics)
     val scroll=rememberScrollState()
     LaunchedEffect(state.index,state.feedback,screen) {scroll.scrollTo(0)}
@@ -172,16 +185,22 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
             .map { question -> previewRevision?.replace(question) ?: question }
             .filter { !embedded || exerciseType(it.exercise).let { type -> type.isNotEmpty() && (filterType.isEmpty() || type == filterType) } }
         val previous = content.session.questions.getOrNull(state.index)?.exercise?.id
+        val b2Pack = previewB2?.takeIf { legacyFilter == (PracticeMode.ALL to it.level) }
+        val b2Choice = b2Pack?.let { previewB2WordOrder(it, state.b2PreviewPosition) }
         val questions = if (embedded) {
             val alternatives = eligible.filter { it.exercise.id != previous }
-            (alternatives.ifEmpty { eligible }).randomOrNull()?.let { listOf(it.copy(id=UUID.randomUUID().toString())) }.orEmpty()
+            val chosen = b2Choice ?: alternatives.ifEmpty { eligible }.randomOrNull()
+            chosen?.let { listOf(it.copy(id=UUID.randomUUID().toString())) }.orEmpty()
         } else selectNativeGuestQuestions(eligible, if(reviewCurrent)state.session?.questions else null)
         if (questions.isNotEmpty()) {
-            val baseSession = available.first().session
+            val baseSession = if (b2Choice != null) requireNotNull(b2Pack).session else available.first().session
             val release = previewRevision?.takeIf { candidate -> questions.singleOrNull()?.exercise == candidate.exercise }
                 ?.contentReleaseId ?: baseSession.contentReleaseId
             val nextSession = baseSession.copy(id = UUID.randomUUID().toString(), questions = questions, contentReleaseId = release)
-            if (commit(NativeGuestState(started = true, session = nextSession))) {
+            val nextPosition = b2Pack?.let {
+                (state.b2PreviewPosition + 1) % (B2_WORD_ORDER_INTERVAL * it.session.questions.size)
+            } ?: 0
+            if (commit(NativeGuestState(started = true, session = nextSession, b2PreviewPosition = nextPosition))) {
                 filterChanged = false
                 screen = "practice"
             }
@@ -382,10 +401,13 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                 } else if(loaded.isSuccess) {
                 val exercise=content.session.questions[state.index].exercise
                 val feedback=state.feedback
+                val b2WordOrder = previewB2?.session?.contentReleaseId == session.contentReleaseId
                 if (!pinnedActions || feedback == null || feedback.completedAnswer == null && exercise !is ExerciseWordOrder) {
                     val hideWordBankPrompt = pinnedActions && hasRepeatedWordBank(exercise)
-                    if (!hideWordBankPrompt) PracticeHeading(exercise.prompt,exercise.id)
-                    if(exercise !is ExerciseShortAnswer && !simpleChoice && (!pinnedActions || feedback == null)) {
+                    if (b2WordOrder) {
+                        PracticeHeading(if (german) exercise.instruction.de else exercise.instruction.en, exercise.id)
+                    } else if (!hideWordBankPrompt) PracticeHeading(exercise.prompt,exercise.id)
+                    if(!b2WordOrder && exercise !is ExerciseShortAnswer && !simpleChoice && (!pinnedActions || feedback == null)) {
                         val authoredInstruction = if (german) exercise.instruction.de else exercise.instruction.en
                         val instruction = if (pinnedActions && exercise is ExerciseWordOrder) {
                             if (previewRevision?.exercise?.id == exercise.id) {

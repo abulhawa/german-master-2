@@ -12,9 +12,11 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.germanverbmaster.android.foundation.contract.*
 import com.germanverbmaster.android.learner.NativeGuestBundle
+import com.germanverbmaster.android.learner.NativeGuestPack
 import com.germanverbmaster.android.learner.PreviewWordOrderRevision
 import com.germanverbmaster.android.learner.hasRepeatedWordBank
 import com.germanverbmaster.android.learner.nativeAnswerReady
+import com.germanverbmaster.android.learner.previewB2WordOrder
 import kotlinx.serialization.json.encodeToJsonElement
 import org.junit.Assert.*
 import org.junit.Rule
@@ -29,7 +31,7 @@ import java.io.File
 class PreviewPracticeSimulationTest {
     @get:Rule val compose = createComposeRule()
 
-    private val root = File(System.getProperty("gm.repoRoot"))
+    private val root = File(requireNotNull(System.getProperty("gm.repoRoot")))
     private val bundle by lazy {
         ContractReader.json.decodeFromString<NativeGuestBundle>(root.resolve("content/guest/practice.json").readText())
     }
@@ -37,6 +39,28 @@ class PreviewPracticeSimulationTest {
         ContractReader.json.decodeFromString<PreviewWordOrderRevision>(
             root.resolve("content/candidates/word-order-heute/word-order-heute.json").readText(),
         )
+    }
+    private val b2 by lazy {
+        ContractReader.json.decodeFromString<NativeGuestPack>(
+            root.resolve("content/candidates/b2-word-order/b2-word-order.json").readText(),
+        )
+    }
+
+    @Test
+    fun b2RotationExposesEveryQuestionAndAllAcceptedOrdersGradeCorrectly() {
+        val cycle = b2.session.questions.size * com.germanverbmaster.android.learner.B2_WORD_ORDER_INTERVAL
+        val picked = (0 until cycle).mapNotNull { previewB2WordOrder(b2, it) }
+        assertEquals(b2.session.questions, picked)
+        assertEquals(b2.session.questions.first(), previewB2WordOrder(b2, cycle))
+        assertNull(previewB2WordOrder(b2, 1))
+        for (question in picked) {
+            val exercise = question.exercise as ExerciseWordOrder
+            val rubric = b2.rubrics.single { it.exerciseId == exercise.id && it.exerciseRevision == exercise.revision }
+            for (answer in rubric.acceptedAnswers) {
+                assertEquals(exercise.prompt, "correct", OfflineGrader.grade(exercise, rubric,
+                    ContractReader.json.encodeToJsonElement<Answer>(answer), emptyList()).outcome)
+            }
+        }
     }
 
     @Test
@@ -62,15 +86,16 @@ class PreviewPracticeSimulationTest {
     }
 
     @Test
-    fun traverseThirtyPublishedQuestions() {
+    fun traverseThirtyGeneralQuestionsAndTheB2WordOrderPack() {
         val general = bundle.packs.filter { it.learningContext == "general" }
-        val rubrics = (general.flatMap { it.rubrics } + candidate.rubric).associateBy { it.exerciseId to it.exerciseRevision }
+        val rubrics = (general.flatMap { it.rubrics } + candidate.rubric + b2.rubrics).associateBy { it.exerciseId to it.exerciseRevision }
         val exercises = general.flatMap { pack -> pack.session.questions.map { candidate.replace(it).exercise } }
             .distinctBy { it.id to it.revision }
         val ordering = exercises.filterIsInstance<ExerciseWordOrder>()
         val cases = ordering + sample(exercises.filterIsInstance<ExerciseChoice>(), 10) +
-            sample(exercises.filterIsInstance<ExerciseGapChoice>(), 30 - ordering.size - 10)
-        assertEquals(30, cases.size)
+            sample(exercises.filterIsInstance<ExerciseGapChoice>(), 30 - ordering.size - 10) +
+            b2.session.questions.map(Question::exercise)
+        assertEquals(30 + b2.session.questions.size, cases.size)
         var index by mutableStateOf(0)
         var draft by mutableStateOf<Answer?>(null)
         var order by mutableStateOf<List<String>>(emptyList())

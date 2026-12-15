@@ -1,5 +1,25 @@
 # German Master 2.0 current checkpoint
 
+## B2 word-order expansion — 15 December 2026
+
+The legacy Android preview includes 32 new B2 word-order questions in a
+local candidate pack. They cover passive constructions, relative clauses,
+reported speech, unreal conditions, inversion and paired connectors. Six
+rubrics accept an alternate order. The existing general B2 library has
+2,844 questions, predominantly choice and gap-choice.
+
+In Practice, select B2 with All word types to enter the rotation. The
+preview introduces a word-order question first, then one every fifth
+question, advancing through the candidate pack. The preview keeps existing
+question drafts and uses a separate content release ID for the new items.
+This completes the B2 expansion deferred below for the preview. Production
+content activation and Android Play remain separate.
+
+On the OnePlus 5, dragged the first B2 answer into order and confirmed
+that it graded correctly. The second word-order exercise appeared after
+four other B2 questions. The Compose simulation traversed all 32 new
+exercises and 30 existing questions. The APK contains the full pack.
+
 ## Fresh-account acceptance scope — 15 December 2026
 
 The owner removed migration of legacy learner progress from replacement
