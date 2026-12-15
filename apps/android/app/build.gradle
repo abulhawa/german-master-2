@@ -147,6 +147,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 android.sourceSets.learnerPreview.kotlin.srcDir("src/debug/java")
 android.sourceSets.learnerPreview.res.srcDir("src/debug/res")
 android.sourceSets.learnerPreview.assets.srcDir("../../web/data/pos")
+android.sourceSets.learnerPreview.assets.srcDir("../../../content/candidates/word-order-heute")
 configurations.learnerPreviewImplementation.extendsFrom(configurations.debugImplementation)
 
 play {

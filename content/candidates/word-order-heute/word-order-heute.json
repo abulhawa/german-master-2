@@ -1,0 +1,40 @@
+{
+  "contentReleaseId": "f6407a24-ad16-49bb-888a-aabcb23b782c",
+  "exercise": {
+    "type": "word_order",
+    "schemaVersion": 1,
+    "id": "30000000-0000-4000-8000-000000000103",
+    "revision": 2,
+    "targetId": "30000000-0000-4000-8000-000000000203",
+    "prompt": "Büro / weil / heute / ich / im / arbeite",
+    "instruction": {
+      "de": "Bilde einen Nebensatz mit „weil“.",
+      "en": "Build a clause starting with “weil”."
+    },
+    "hint": {
+      "de": "Das konjugierte Verb steht am Ende.",
+      "en": "The conjugated verb comes last."
+    },
+    "tokens": [
+      { "id": "0", "text": "Büro" },
+      { "id": "1", "text": "weil" },
+      { "id": "2", "text": "heute" },
+      { "id": "3", "text": "ich" },
+      { "id": "4", "text": "im" },
+      { "id": "5", "text": "arbeite" }
+    ]
+  },
+  "rubric": {
+    "exerciseId": "30000000-0000-4000-8000-000000000103",
+    "exerciseRevision": 2,
+    "explanation": {
+      "de": "Das konjugierte Verb steht nach „weil“ am Ende. Die Zeitangabe „heute“ kann hier vor oder nach „im Büro“ stehen.",
+      "en": "After “weil”, the conjugated verb goes last. Here, “heute” can come before or after “im Büro”."
+    },
+    "acceptedAnswers": [
+      { "type": "word_order", "tokenIds": ["1", "3", "2", "4", "0", "5"] },
+      { "type": "word_order", "tokenIds": ["1", "3", "4", "0", "2", "5"] }
+    ],
+    "normalizationVersion": "de-nfc-trim-v1"
+  }
+}

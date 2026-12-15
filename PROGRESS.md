@@ -1,5 +1,24 @@
 # German Master 2.0 current checkpoint
 
+## Word-order correction in the legacy Android preview — 15 December 2026
+
+The preview uses a local revision 2 for the `weil … arbeite` exercise. It
+accepts both “weil ich heute im Büro arbeite” and “weil ich im Büro heute
+arbeite”. The published revision and in-flight drafts retain their original
+rubric. The Practice screen hides a prompt when it only repeats the chip
+bank, keeps real prompt context, and shows the submitted order after a
+correct result. The revised content is a preview candidate.
+
+The 30-question simulation passed using the alternate order for the revised
+exercise. A separate regression test checked both valid orders, verb placement
+and the unchanged revision 1 rubric. The updated APK included the candidate
+and reopened the existing Practice feedback on the OnePlus 5.
+
+Deferred backlog: expand the reviewed word-order pool beyond the 11 B1
+subordinate clauses. Add B2 coverage and other sentence structures in a
+separate content review. No corpus expansion or production activation is
+part of this change.
+
 ## 30-question keyboard-free simulation — 15 December 2026
 
 The Android Compose simulator passed 30 questions from the bundled general

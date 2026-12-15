@@ -35,6 +35,22 @@ data class NativeGuestPack(val level:String,val learningContext:String,val topic
 @Serializable
 data class NativeGuestBundle(val packs:List<NativeGuestPack>)
 
+/** A local candidate revision. Existing sessions keep their saved release and revision. */
+@Serializable
+internal data class PreviewWordOrderRevision(
+    val contentReleaseId: String,
+    val exercise: Exercise,
+    val rubric: OfflineRubric,
+) {
+    fun replace(question: Question): Question =
+        if (question.exercise.id == exercise.id && question.exercise.revision == exercise.revision - 1) {
+            question.copy(exercise = exercise)
+        } else question
+}
+
+internal fun hasRepeatedWordBank(exercise: Exercise): Boolean =
+    exercise is ExerciseWordOrder && exercise.prompt.split(" / ") == exercise.tokens.map { it.text }
+
 private fun matchesLegacyMode(pack: NativeGuestPack, mode: PracticeMode): Boolean = when (mode) {
     PracticeMode.ALL -> true
     PracticeMode.NOUNS -> pack.topicId in setOf(
@@ -107,6 +123,11 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     var filterType by rememberSaveable {mutableStateOf("")}
     var filterChanged by remember {mutableStateOf(false)}
     val bundle=remember {ContractReader.json.decodeFromString<NativeGuestBundle>(context.assets.open("practice.json").bufferedReader().use{it.readText()})}
+    val previewRevision = remember(legacyFilter != null) {
+        if (legacyFilter == null) null else context.assets.open("word-order-heute.json").bufferedReader().use {
+            ContractReader.json.decodeFromString<PreviewWordOrderRevision>(it.readText())
+        }
+    }
     val packs = bundle.packs.filter { pack ->
         pack.learningContext == learningContext && if (legacyFilter != null) {
             (legacyFilter.second == null || pack.level == legacyFilter.second) && matchesLegacyMode(pack, legacyFilter.first)
@@ -121,7 +142,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     var practiceOrigin by rememberSaveable {mutableStateOf("home")}
     val session = state.session ?: legacyContent.session
     val rubrics = if (session.contentReleaseId == legacyContent.session.contentReleaseId) legacyContent.rubrics
-        else bundle.packs.flatMap { it.rubrics }
+        else bundle.packs.flatMap { it.rubrics } + listOfNotNull(previewRevision?.rubric)
     val content=GuestStarterContent(session,legacyContent.suggestions + bundle.packs.flatMap {it.suggestions.entries}.associate {it.toPair()},rubrics)
     val scroll=rememberScrollState()
     LaunchedEffect(state.index,state.feedback,screen) {scroll.scrollTo(0)}
@@ -148,13 +169,23 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
         if(active && !advance) { screen="practice";return }
         val available=packs.filter {topic==null || it.topicId==topic}
         val eligible = available.flatMap { it.session.questions }
+            .map { question -> previewRevision?.replace(question) ?: question }
             .filter { !embedded || exerciseType(it.exercise).let { type -> type.isNotEmpty() && (filterType.isEmpty() || type == filterType) } }
         val previous = content.session.questions.getOrNull(state.index)?.exercise?.id
         val questions = if (embedded) {
             val alternatives = eligible.filter { it.exercise.id != previous }
             (alternatives.ifEmpty { eligible }).randomOrNull()?.let { listOf(it.copy(id=UUID.randomUUID().toString())) }.orEmpty()
         } else selectNativeGuestQuestions(eligible, if(reviewCurrent)state.session?.questions else null)
-        if(questions.isNotEmpty() && commit(NativeGuestState(started=true,session=available.first().session.copy(id=UUID.randomUUID().toString(),questions=questions)))) {filterChanged=false;screen="practice"}
+        if (questions.isNotEmpty()) {
+            val baseSession = available.first().session
+            val release = previewRevision?.takeIf { candidate -> questions.singleOrNull()?.exercise == candidate.exercise }
+                ?.contentReleaseId ?: baseSession.contentReleaseId
+            val nextSession = baseSession.copy(id = UUID.randomUUID().toString(), questions = questions, contentReleaseId = release)
+            if (commit(NativeGuestState(started = true, session = nextSession))) {
+                filterChanged = false
+                screen = "practice"
+            }
+        }
     }
     LaunchedEffect(filterLevel, filterType, selectedTopic) {
         if (embedded && (!active || filterChanged && state.draft == null && state.feedback == null)) start(advance = true)
@@ -352,12 +383,18 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                 val exercise=content.session.questions[state.index].exercise
                 val feedback=state.feedback
                 if (!pinnedActions || feedback == null || feedback.completedAnswer == null && exercise !is ExerciseWordOrder) {
-                    PracticeHeading(exercise.prompt,exercise.id)
+                    val hideWordBankPrompt = pinnedActions && hasRepeatedWordBank(exercise)
+                    if (!hideWordBankPrompt) PracticeHeading(exercise.prompt,exercise.id)
                     if(exercise !is ExerciseShortAnswer && !simpleChoice && (!pinnedActions || feedback == null)) {
+                        val authoredInstruction = if (german) exercise.instruction.de else exercise.instruction.en
                         val instruction = if (pinnedActions && exercise is ExerciseWordOrder) {
-                            text("Tap words to add them. Drag to reorder.", "Wörter antippen und durch Ziehen sortieren.")
-                        } else if (german) exercise.instruction.de else exercise.instruction.en
-                        Text(instruction)
+                            if (previewRevision?.exercise?.id == exercise.id) {
+                                authoredInstruction
+                            } else if (hideWordBankPrompt) {
+                                text("Build the clause. Drag to reorder.", "Bilde den Nebensatz. Ziehe zum Sortieren.")
+                            } else text("Tap words to add them. Drag to reorder.", "Wörter antippen und durch Ziehen sortieren.")
+                        } else authoredInstruction
+                        Text(instruction, if (hideWordBankPrompt) Modifier.semantics { heading() } else Modifier)
                     }
                 }
                 if(feedback==null) {
@@ -419,8 +456,11 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                         if(state.assisted) Text(if(german)exercise.hint.de else exercise.hint.en)
                     }
                 } else {
+                    val displayedAnswer = if (pinnedActions && exercise is ExerciseWordOrder && feedback.outcome == "correct") {
+                        state.draft ?: feedback.acceptedAnswer
+                    } else feedback.acceptedAnswer
                     StudyFeedback(feedback.outcome=="correct",true,german,
-                        state.draft?.let {foundationAnswerText(it,exercise)},foundationAnswerText(feedback.acceptedAnswer,exercise),
+                        state.draft?.let {foundationAnswerText(it,exercise)},foundationAnswerText(displayedAnswer,exercise),
                         if(german)feedback.explanation.de else feedback.explanation.en,false,feedback.completedAnswer,
                         showContinue = !pinnedActions, compact = pinnedActions, next = ::continuePractice)
                 }

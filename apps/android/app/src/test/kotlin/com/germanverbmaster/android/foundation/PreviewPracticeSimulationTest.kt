@@ -12,6 +12,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.germanverbmaster.android.foundation.contract.*
 import com.germanverbmaster.android.learner.NativeGuestBundle
+import com.germanverbmaster.android.learner.PreviewWordOrderRevision
+import com.germanverbmaster.android.learner.hasRepeatedWordBank
 import com.germanverbmaster.android.learner.nativeAnswerReady
 import kotlinx.serialization.json.encodeToJsonElement
 import org.junit.Assert.*
@@ -27,13 +29,44 @@ import java.io.File
 class PreviewPracticeSimulationTest {
     @get:Rule val compose = createComposeRule()
 
+    private val root = File(System.getProperty("gm.repoRoot"))
+    private val bundle by lazy {
+        ContractReader.json.decodeFromString<NativeGuestBundle>(root.resolve("content/guest/practice.json").readText())
+    }
+    private val candidate by lazy {
+        ContractReader.json.decodeFromString<PreviewWordOrderRevision>(
+            root.resolve("content/candidates/word-order-heute/word-order-heute.json").readText(),
+        )
+    }
+
+    @Test
+    fun revisedClauseAcceptsBothPlacementsWithoutChangingThePublishedRevision() {
+        val pack = bundle.packs.first { it.session.questions.any { question -> question.exercise.id == candidate.exercise.id } }
+        val original = pack.session.questions.first { it.exercise.id == candidate.exercise.id }
+        val originalRubric = pack.rubrics.first { it.exerciseId == candidate.exercise.id && it.exerciseRevision == original.exercise.revision }
+        val replacement = candidate.replace(original).exercise
+        assertEquals(1, original.exercise.revision)
+        assertEquals(2, replacement.revision)
+        assertTrue(hasRepeatedWordBank(replacement))
+        assertFalse(hasRepeatedWordBank((replacement as ExerciseWordOrder).copy(prompt = "Bilde einen Nebensatz.")))
+        val standard = AnswerWordOrder(listOf("1", "3", "2", "4", "0", "5"))
+        val alternative = AnswerWordOrder(listOf("1", "3", "4", "0", "2", "5"))
+        val verbEarly = AnswerWordOrder(listOf("1", "3", "5", "2", "4", "0"))
+        fun grade(exercise: Exercise, rubric: OfflineRubric, answer: Answer): String =
+            OfflineGrader.grade(exercise, rubric, ContractReader.json.encodeToJsonElement(answer), emptyList()).outcome
+
+        assertEquals("incorrect", grade(original.exercise, originalRubric, alternative))
+        assertEquals("correct", grade(replacement, candidate.rubric, standard))
+        assertEquals("correct", grade(replacement, candidate.rubric, alternative))
+        assertEquals("incorrect", grade(replacement, candidate.rubric, verbEarly))
+    }
+
     @Test
     fun traverseThirtyPublishedQuestions() {
-        val source = File(System.getProperty("gm.repoRoot"), "content/guest/practice.json")
-        val bundle = ContractReader.json.decodeFromString<NativeGuestBundle>(source.readText())
         val general = bundle.packs.filter { it.learningContext == "general" }
-        val rubrics = general.flatMap { it.rubrics }.associateBy { it.exerciseId to it.exerciseRevision }
-        val exercises = general.flatMap { it.session.questions.map(Question::exercise) }.distinctBy { it.id to it.revision }
+        val rubrics = (general.flatMap { it.rubrics } + candidate.rubric).associateBy { it.exerciseId to it.exerciseRevision }
+        val exercises = general.flatMap { pack -> pack.session.questions.map { candidate.replace(it).exercise } }
+            .distinctBy { it.id to it.revision }
         val ordering = exercises.filterIsInstance<ExerciseWordOrder>()
         val cases = ordering + sample(exercises.filterIsInstance<ExerciseChoice>(), 10) +
             sample(exercises.filterIsInstance<ExerciseGapChoice>(), 30 - ordering.size - 10)
@@ -57,7 +90,7 @@ class PreviewPracticeSimulationTest {
         cases.forEachIndexed { number, exercise ->
             compose.runOnIdle { index = number; draft = null; order = emptyList() }
             val rubric = rubrics.getValue(exercise.id to exercise.revision)
-            val expected = rubric.acceptedAnswers.first()
+            val expected = if (exercise == candidate.exercise) rubric.acceptedAnswers.last() else rubric.acceptedAnswers.first()
             fun grade(answer: Answer) = OfflineGrader.grade(exercise, rubric,
                 ContractReader.json.encodeToJsonElement<Answer>(answer), emptyList()).outcome
             when (exercise) {
