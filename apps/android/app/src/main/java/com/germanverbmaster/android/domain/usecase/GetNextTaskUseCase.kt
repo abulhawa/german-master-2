@@ -28,6 +28,7 @@ class GetNextTaskUseCase @Inject constructor(
             PracticeMode.VERBS      -> listOf("V", "VERB")
             PracticeMode.NOUNS      -> listOf("N", "NOUN", "NOMEN")
             PracticeMode.ADJECTIVES -> listOf("ADJ", "ADJEKTIV", "ADJECTIVE")
+            PracticeMode.WORD_ORDER -> return emptyList()
             PracticeMode.ALL        -> emptyList()
         }
 

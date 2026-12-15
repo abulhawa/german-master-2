@@ -57,10 +57,16 @@ internal const val WORD_ORDER_INTERVAL = 5
 internal fun previewWordOrder(
     questions: List<Pair<Session, Question>>,
     position: Int,
+    interval: Int = WORD_ORDER_INTERVAL,
 ): Pair<Session, Question>? =
-    if (questions.isNotEmpty() && position % WORD_ORDER_INTERVAL == 0) {
-        questions[(position / WORD_ORDER_INTERVAL) % questions.size]
+    if (questions.isNotEmpty() && position % interval == 0) {
+        questions[(position / interval) % questions.size]
     } else null
+
+internal fun previewWordOrderPool(packs: List<NativeGuestPack>): List<Pair<Session, Question>> =
+    (0 until (packs.maxOfOrNull { it.session.questions.size } ?: 0)).flatMap { index ->
+        packs.mapNotNull { pack -> pack.session.questions.getOrNull(index)?.let { pack.session to it } }
+    }
 
 private fun matchesLegacyMode(pack: NativeGuestPack, mode: PracticeMode): Boolean = when (mode) {
     PracticeMode.ALL -> true
@@ -76,6 +82,7 @@ private fun matchesLegacyMode(pack: NativeGuestPack, mode: PracticeMode): Boolea
         "92000000-0000-4000-8000-000000000601",
     )
     PracticeMode.ADJECTIVES -> pack.topicId == "91000000-0000-4000-8000-000000000602"
+    PracticeMode.WORD_ORDER -> false
 }
 
 /** One saved round is bounded; the eligible published library may be much larger. */
@@ -141,17 +148,21 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
         }
     }
     val previewWordOrderPacks = remember(legacyFilter != null) {
-        if (legacyFilter == null) emptyList() else listOf(
-            "b1-word-order-pilot.json", "b2-word-order-pilot.json", "b2-word-order.json",
-        ).map { file ->
+        val expansions = listOf("b1", "b2").flatMap { level -> (1..3).map { "$level-word-order-expansion-$it.json" } }
+        val files = listOf("b1-word-order-pilot.json", "b2-word-order-pilot.json") + expansions + "b2-word-order.json"
+        if (legacyFilter == null) emptyList() else files.map { file ->
             context.assets.open(file).bufferedReader().use {
                 ContractReader.json.decodeFromString<NativeGuestPack>(it.readText())
             }
         }
     }
+    val wordOrderOnly = legacyFilter?.first == PracticeMode.WORD_ORDER
+    val wordOrderInterval = if (wordOrderOnly) 1 else WORD_ORDER_INTERVAL
     val wordOrderPool = remember(previewWordOrderPacks, legacyFilter) {
-        previewWordOrderPacks.filter { legacyFilter == (PracticeMode.ALL to it.level) }
-            .flatMap { pack -> pack.session.questions.map { pack.session to it } }
+        previewWordOrderPool(previewWordOrderPacks.filter { pack ->
+            legacyFilter == (PracticeMode.ALL to pack.level) ||
+                wordOrderOnly && (legacyFilter?.second == null || legacyFilter.second == pack.level)
+        })
     }
     val packs = bundle.packs.filter { pack ->
         pack.learningContext == learningContext && if (legacyFilter != null) {
@@ -166,6 +177,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     var returnTo by rememberSaveable {mutableStateOf("home")}
     var practiceOrigin by rememberSaveable {mutableStateOf("home")}
     val session = state.session ?: legacyContent.session
+    val authoredWordOrderPack = previewWordOrderPacks.firstOrNull { it.session.contentReleaseId == session.contentReleaseId }
     val rubrics = if (session.contentReleaseId == legacyContent.session.contentReleaseId) legacyContent.rubrics
         else bundle.packs.flatMap { it.rubrics } + listOfNotNull(previewRevision?.rubric) + previewWordOrderPacks.flatMap { it.rubrics }
     val content=GuestStarterContent(session,legacyContent.suggestions + bundle.packs.flatMap {it.suggestions.entries}.associate {it.toPair()},rubrics)
@@ -197,7 +209,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
             .map { question -> previewRevision?.replace(question) ?: question }
             .filter { !embedded || exerciseType(it.exercise).let { type -> type.isNotEmpty() && (filterType.isEmpty() || type == filterType) } }
         val previous = content.session.questions.getOrNull(state.index)?.exercise?.id
-        val wordOrderChoice = previewWordOrder(wordOrderPool, state.wordOrderPreviewPosition)
+        val wordOrderChoice = previewWordOrder(wordOrderPool, state.wordOrderPreviewPosition, wordOrderInterval)
         val questions = if (embedded) {
             val alternatives = eligible.filter { it.exercise.id != previous }
             val chosen = wordOrderChoice?.second ?: alternatives.ifEmpty { eligible }.randomOrNull()
@@ -209,7 +221,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                 ?.contentReleaseId ?: baseSession.contentReleaseId
             val nextSession = baseSession.copy(id = UUID.randomUUID().toString(), questions = questions, contentReleaseId = release)
             val nextPosition = if (wordOrderPool.isEmpty()) 0
-                else (state.wordOrderPreviewPosition + 1) % (WORD_ORDER_INTERVAL * wordOrderPool.size)
+                else (state.wordOrderPreviewPosition + 1) % (wordOrderInterval * wordOrderPool.size)
             if (commit(NativeGuestState(started = true, session = nextSession, wordOrderPreviewPosition = nextPosition))) {
                 filterChanged = false
                 screen = "practice"
@@ -256,7 +268,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                     submittedAnswer = foundationAnswerText(attempt.answer, exercise),
                     correctAnswer = foundationAnswerText(feedback.acceptedAnswer, exercise),
                     responseMs = 0,
-                    cefrLevel = legacyFilter?.second,
+                    cefrLevel = authoredWordOrderPack?.level ?: legacyFilter?.second,
                     hintsUsed = attempt.assistance.isNotEmpty(),
                     submittedAt = attempt.answeredAt,
                     remoteId = attempt.attemptId,
@@ -411,7 +423,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                 } else if(loaded.isSuccess) {
                 val exercise=content.session.questions[state.index].exercise
                 val feedback=state.feedback
-                val authoredWordOrder = previewWordOrderPacks.any { it.session.contentReleaseId == session.contentReleaseId }
+                val authoredWordOrder = authoredWordOrderPack != null
                 if (!pinnedActions || feedback == null || feedback.completedAnswer == null && exercise !is ExerciseWordOrder) {
                     val hideWordBankPrompt = pinnedActions && hasRepeatedWordBank(exercise)
                     if (authoredWordOrder) {

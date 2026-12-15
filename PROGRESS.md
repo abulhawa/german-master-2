@@ -1,5 +1,26 @@
 # German Master 2.0 current checkpoint
 
+## B1/B2 word-order expansion to 600 — 15 December 2026
+
+The [expansion generator](content/candidates/word-order-expansion/README.md)
+adds 540 candidates from 48 curated sentence patterns, filling the mapped
+target of 300 B1 and 300 B2 questions with the 60-item pilot. Each of the 24
+families has 25 distinct sentences. The corpus has 105 rubrics with alternate
+answers and 107 additional accepted orders. The earlier 32 B2 candidates
+remain in the preview alongside this mapped corpus.
+
+Select **Word order** in the Practice picker for consecutive reordering
+questions. An explicit B1 or B2 level restricts the pool. Normal mixed
+practice retains the one-in-five cadence. Candidate releases are separate
+from published content, and saved questions retain their release and revision.
+
+The grading suite checked all 600 questions, including accepted alternatives,
+incorrect opening orders and missing chips. The preview build and lint
+passed. The APK contains both 300-question candidate sets. On the OnePlus 5,
+the Word order filter worked at both levels and an expansion question at
+each level graded correctly. The next step is editorial review in batches
+before production activation. Android Play remains held.
+
 ## B1/B2 word-order pilot — 15 December 2026
 
 The [family map](content/candidates/word-order-pilot/README.md) defines 12

@@ -28,7 +28,7 @@ data class PracticeResult(
     val hintsUsed: Boolean = false,
 )
 
-enum class PracticeMode { ALL, VERBS, NOUNS, ADJECTIVES }
+enum class PracticeMode { ALL, VERBS, NOUNS, ADJECTIVES, WORD_ORDER }
 
 data class SessionStats(
     val correct: Int = 0,

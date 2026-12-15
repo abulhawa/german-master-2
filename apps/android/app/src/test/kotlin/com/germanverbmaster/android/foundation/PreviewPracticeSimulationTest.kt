@@ -18,6 +18,7 @@ import com.germanverbmaster.android.learner.hasRepeatedWordBank
 import com.germanverbmaster.android.learner.nativeAnswerReady
 import com.germanverbmaster.android.learner.WORD_ORDER_INTERVAL
 import com.germanverbmaster.android.learner.previewWordOrder
+import com.germanverbmaster.android.learner.previewWordOrderPool
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -55,6 +56,51 @@ class PreviewPracticeSimulationTest {
             ContractReader.json.decodeFromString<NativeGuestPack>(
                 pilotRoot.resolve("packs/$level-word-order-pilot.json").readText(),
             )
+        }
+    }
+    private val expansionRoot = root.resolve("content/candidates/word-order-expansion")
+    private val expansion by lazy {
+        requireNotNull(expansionRoot.resolve("packs").listFiles { file -> file.extension == "json" })
+            .sortedBy { it.name }
+            .map { ContractReader.json.decodeFromString<NativeGuestPack>(it.readText()) }
+    }
+
+    @Test
+    fun sixHundredQuestionsCoverAllFamiliesAndAcceptOnlyCompleteOrders() {
+        val index = listOf(pilotRoot, expansionRoot).flatMap { source ->
+            ContractReader.json.parseToJsonElement(source.resolve("family-index.json").readText())
+                .jsonArray.map { it.jsonObject }
+        }
+        val packs = pilot + expansion
+        val gradedSentences = mutableSetOf<String>()
+        assertEquals(600, index.size)
+        assertEquals(24, index.groupBy { it.getValue("level").jsonPrimitive.content to it.getValue("family").jsonPrimitive.content }.size)
+        assertTrue(index.groupBy { it.getValue("level").jsonPrimitive.content to it.getValue("family").jsonPrimitive.content }
+            .values.all { it.size == 25 })
+        assertEquals(index.map { it.getValue("exerciseId").jsonPrimitive.content }.toSet(),
+            packs.flatMap { it.session.questions.map { question -> question.exercise.id } }.toSet())
+        for (level in listOf("B1", "B2")) {
+            val pool = previewWordOrderPool(packs.filter { it.level == level })
+            assertEquals(300, pool.size)
+            assertEquals(pool, pool.indices.map { previewWordOrder(pool, it, interval = 1) })
+            assertEquals(pool.first(), previewWordOrder(pool, pool.size, interval = 1))
+        }
+        for (pack in packs) {
+            for (question in pack.session.questions) {
+                val exercise = question.exercise as ExerciseWordOrder
+                val rubric = pack.rubrics.single { it.exerciseId == exercise.id && it.exerciseRevision == exercise.revision }
+                val accepted = rubric.acceptedAnswers.map { it as AnswerWordOrder }
+                val canonical = accepted.first()
+                assertTrue(exercise.id, gradedSentences.add(foundationAnswerText(canonical, exercise)))
+                fun grade(answer: AnswerWordOrder) = OfflineGrader.grade(exercise, rubric,
+                    ContractReader.json.encodeToJsonElement<Answer>(answer), emptyList()).outcome
+                for (answer in accepted) assertEquals(exercise.id, "correct", grade(answer))
+                val firstTwoSwapped = listOf(canonical.tokenIds[1], canonical.tokenIds[0]) + canonical.tokenIds.drop(2)
+                assertEquals(exercise.id, "incorrect", grade(AnswerWordOrder(firstTwoSwapped)))
+                assertThrows(OfflineGradingFailure::class.java) {
+                    grade(AnswerWordOrder(canonical.tokenIds.dropLast(1)))
+                }
+            }
         }
     }
 

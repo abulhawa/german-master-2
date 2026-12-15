@@ -196,11 +196,13 @@ private fun PreviewPracticeHeader(
         PracticeMode.NOUNS to label("Nouns", "Nomen"),
         PracticeMode.ADJECTIVES to label("Adjectives", "Adjektive"),
     )
+    val wordOrder = label("Word order", "Wortstellung")
+    val modeLabel = if (state.mode == PracticeMode.WORD_ORDER) wordOrder else modes.getValue(state.mode)
     var expanded by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             TextButton(onClick = { expanded = true }) {
-                Text("${state.cefrLevel ?: label("All levels", "Alle Niveaus")} · ${modes.getValue(state.mode)}",
+                Text("${state.cefrLevel ?: label("All levels", "Alle Niveaus")} · $modeLabel",
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Icon(Icons.Default.ExpandMore, contentDescription = label("Filters", "Filter"))
             }
@@ -218,6 +220,11 @@ private fun PreviewPracticeHeader(
                         enabled = available,
                     )
                 }
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(wordOrder, fontWeight = if (state.mode == PracticeMode.WORD_ORDER) FontWeight.Bold else FontWeight.Normal) },
+                    onClick = { setMode(PracticeMode.WORD_ORDER); expanded = false },
+                )
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(label("Word type", "Wortart"), fontWeight = FontWeight.SemiBold) }, onClick = {}, enabled = false)
                 modes.forEach { (mode, name) ->
