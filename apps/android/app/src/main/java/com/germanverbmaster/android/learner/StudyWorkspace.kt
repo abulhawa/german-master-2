@@ -110,7 +110,8 @@ internal fun StudyHome(cache: LearnerCache, german: Boolean, busy: Boolean, fres
 
 @Composable
 internal fun StudyFeedback(correct: Boolean, provisional: Boolean, german: Boolean, answer: String?, accepted: String,
-                           explanation: String, busy: Boolean, completedAnswer: CompletedAnswer? = null, next: () -> Unit) {
+                           explanation: String, busy: Boolean, completedAnswer: CompletedAnswer? = null,
+                           showContinue: Boolean = true, next: () -> Unit) {
     val c = studyCopy(german)
     val tokens = if (com.germanverbmaster.android.foundation.LocalFoundationDark.current) FoundationTokens.dark else FoundationTokens.light
     val tone = if (correct) tokens.success else tokens.attention
@@ -140,5 +141,5 @@ internal fun StudyFeedback(correct: Boolean, provisional: Boolean, german: Boole
             Text(explanation)
         }
     }
-    StudyPrimary(c(R.string.study_next), !busy, next)
+    if (showContinue) StudyPrimary(c(R.string.study_next), !busy, next)
 }

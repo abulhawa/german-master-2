@@ -174,8 +174,74 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
             else -> screen="home"
         }
     }
-    Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets.safeDrawing,containerColor=MaterialTheme.colorScheme.background,
-        bottomBar={if(!embedded && !focused) LearnerNavigation(screen,german) {returnTo="home";screen=it}}) {insets->
+    val exercise = if (focused && active) content.session.questions[state.index].exercise else null
+    val feedback = state.feedback
+    val attempt = state.attempts.lastOrNull()?.takeIf { feedback != null }
+    var recorded by remember(attempt?.attemptId) { mutableStateOf(recordPreviewAnswer == null || attempt == null) }
+    var historyFailed by remember(attempt?.attemptId) { mutableStateOf(false) }
+    var retryHistory by remember(attempt?.attemptId) { mutableIntStateOf(0) }
+    if (recordPreviewAnswer != null && exercise != null && feedback != null && attempt != null) {
+        LaunchedEffect(attempt.attemptId, retryHistory) {
+            historyFailed = false
+            try {
+                recordPreviewAnswer(PracticeHistoryEntity(
+                    taskId = exercise.id,
+                    lexemeId = exercise.targetId,
+                    lemma = exercise.prompt,
+                    pos = "",
+                    taskType = PREVIEW_PRACTICE_TASK_TYPE,
+                    result = if (feedback.outcome == "correct") "correct" else "incorrect",
+                    submittedAnswer = foundationAnswerText(attempt.answer, exercise),
+                    correctAnswer = foundationAnswerText(feedback.acceptedAnswer, exercise),
+                    responseMs = 0,
+                    cefrLevel = legacyFilter?.second,
+                    hintsUsed = attempt.assistance.isNotEmpty(),
+                    submittedAt = attempt.answeredAt,
+                    remoteId = attempt.attemptId,
+                ))
+                recorded = true
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                historyFailed = true
+            }
+        }
+    }
+    fun checkAnswer(exercise: Exercise) {
+        val answer = requireNotNull(state.draft)
+        val rubric = content.rubrics.first { it.exerciseId == exercise.id && it.exerciseRevision == exercise.revision }
+        val assistance = if (state.assisted) listOf("hint") else emptyList()
+        val evaluation = OfflineGrader.grade(exercise, rubric, ContractReader.json.encodeToJsonElement<Answer>(answer), assistance)
+        val submitted = GuestAttempt(UUID.randomUUID().toString(), content.session.contentReleaseId, exercise.id,
+            exercise.revision, answer, assistance, nativeGuestAnsweredAt(), state.attempts.size)
+        commit(state.copy(feedback = evaluation, graded = state.graded + 1,
+            correct = state.correct + if (evaluation.outcome == "correct") 1 else 0,
+            attempts = state.attempts + submitted, attemptIndices = state.attemptIndices + state.index))
+    }
+    fun continuePractice() {
+        if (historyFailed) retryHistory++
+        else if (recorded) {
+            if (embedded) start(advance = true)
+            else commit(state.copy(index = state.index + 1, draft = null, order = emptyList(), feedback = null, assisted = false))
+        }
+    }
+    val pinnedActions = legacyFilter != null
+    Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=if (pinnedActions) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,containerColor=MaterialTheme.colorScheme.background,
+        bottomBar={
+            if (!embedded && !focused) LearnerNavigation(screen,german) {returnTo="home";screen=it}
+            if (pinnedActions && exercise != null) {
+                Surface(tonalElevation = 2.dp) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        if (feedback == null) {
+                            primary(text("Check answer", "Antwort prüfen"), nativeAnswerReady(exercise, state.draft)) { checkAnswer(exercise) }
+                        } else {
+                            if (historyFailed) Text(text("Could not save your answer.", "Die Antwort konnte nicht gespeichert werden."))
+                            primary(text("Continue", "Weiter"), recorded || historyFailed, ::continuePractice)
+                        }
+                    }
+                }
+            }
+        }) {insets->
         Column(Modifier.padding(insets).widthIn(max=720.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(!embedded && !focused) StudyHeader(german,{openAccount()},showGrammar=screen!="account"&&screen!="downloads")
             if(focused) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -200,8 +266,17 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                     selectedTopic = it.ifEmpty { null }; filterChanged = true
                 }
             }
-            if(focused) GrammarReferenceButton(german)
-            if (focused && active && state.feedback == null) {
+            if (focused && pinnedActions) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    GrammarReferenceButton(german, compact = true)
+                    if (exercise != null && feedback == null) {
+                        TextButton(onClick = { start(advance = true) }) { Text(text("Skip", "Überspringen")) }
+                    }
+                }
+            }
+            if(focused && !pinnedActions) GrammarReferenceButton(german)
+            if (focused && active && state.feedback == null && !pinnedActions) {
                     TextButton(onClick={if(embedded) start(advance = true) else commit(state.copy(index=state.index+1,draft=null,order=emptyList(),assisted=false,skippedIndices=state.skippedIndices+state.index))}){Text(text("Skip","Überspringen"))}
             }
             when(screen) {
@@ -312,55 +387,16 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                             }
                         }
                     }
-                    primary(text("Check answer","Antwort prüfen"),nativeAnswerReady(exercise,state.draft)) {
-                        val rubric=content.rubrics.first {it.exerciseId==exercise.id&&it.exerciseRevision==exercise.revision}
-                        val evaluation=OfflineGrader.grade(exercise,rubric,ContractReader.json.encodeToJsonElement<Answer>(requireNotNull(state.draft)),if(state.assisted)listOf("hint")else emptyList())
-                        val attempt=GuestAttempt(UUID.randomUUID().toString(),content.session.contentReleaseId,exercise.id,exercise.revision,requireNotNull(state.draft),if(state.assisted)listOf("hint")else emptyList(),nativeGuestAnsweredAt(),state.attempts.size)
-                        commit(state.copy(feedback=evaluation,graded=state.graded+1,correct=state.correct+if(evaluation.outcome=="correct")1 else 0,attempts=state.attempts+attempt,attemptIndices=state.attemptIndices+state.index))
+                    if (!pinnedActions) {
+                        primary(text("Check answer","Antwort prüfen"),nativeAnswerReady(exercise,state.draft)) { checkAnswer(exercise) }
                     }
                     TextButton(onClick={commit(state.copy(assisted=true))}){Text(text("Hint","Hinweis"))}
                     if(state.assisted) Text(if(german)exercise.hint.de else exercise.hint.en)
                 } else {
-                    val attempt = state.attempts.lastOrNull()
-                    var recorded by remember(attempt?.attemptId) { mutableStateOf(recordPreviewAnswer == null || attempt == null) }
-                    var historyFailed by remember(attempt?.attemptId) { mutableStateOf(false) }
-                    var retryHistory by remember(attempt?.attemptId) { mutableIntStateOf(0) }
-                    if (recordPreviewAnswer != null && attempt != null) {
-                        LaunchedEffect(attempt.attemptId, retryHistory) {
-                            historyFailed = false
-                            try {
-                                recordPreviewAnswer(PracticeHistoryEntity(
-                                    taskId = exercise.id,
-                                    lexemeId = exercise.targetId,
-                                    lemma = exercise.prompt,
-                                    pos = "",
-                                    taskType = PREVIEW_PRACTICE_TASK_TYPE,
-                                    result = if (feedback.outcome == "correct") "correct" else "incorrect",
-                                    submittedAnswer = foundationAnswerText(attempt.answer, exercise),
-                                    correctAnswer = foundationAnswerText(feedback.acceptedAnswer, exercise),
-                                    responseMs = 0,
-                                    cefrLevel = legacyFilter?.second,
-                                    hintsUsed = attempt.assistance.isNotEmpty(),
-                                    submittedAt = attempt.answeredAt,
-                                    remoteId = attempt.attemptId,
-                                ))
-                                recorded = true
-                            } catch (cancel: CancellationException) {
-                                throw cancel
-                            } catch (_: Exception) {
-                                historyFailed = true
-                            }
-                        }
-                    }
                     StudyFeedback(feedback.outcome=="correct",true,german,
                         state.draft?.let {foundationAnswerText(it,exercise)},foundationAnswerText(feedback.acceptedAnswer,exercise),
-                        if(german)feedback.explanation.de else feedback.explanation.en,false,feedback.completedAnswer) {
-                        if (historyFailed) retryHistory++
-                        else if (recorded) {
-                            if(embedded) start(advance = true) else commit(state.copy(index=state.index+1,draft=null,order=emptyList(),feedback=null,assisted=false))
-                        }
-                    }
-                    if (historyFailed) Text(text("Could not save your answer. Continue to retry.", "Die Antwort konnte nicht gespeichert werden. Mit Weiter erneut versuchen."))
+                        if(german)feedback.explanation.de else feedback.explanation.en,false,feedback.completedAnswer,
+                        showContinue = !pinnedActions, next = ::continuePractice)
                 }
                 }
             }

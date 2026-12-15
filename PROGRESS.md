@@ -1,5 +1,26 @@
 # German Master 2.0 current checkpoint
 
+## Legacy Practice action placement — 15 December 2026
+
+The OnePlus learner simulation found that Check answer and Continue usually
+required a separate scroll. In the legacy Android preview, both now sit
+above the tabs. Grammar and Skip share one compact row. The question and
+feedback can still scroll, and the footer stays in place. The normal GM2
+learner shell keeps its existing action layout.
+
+Installed the updated preview over the earlier preview without clearing its
+data. On the OnePlus 5, a selected answer survived the Grammar reference
+and the replacement install. Check answer and Continue both worked without
+a swipe. Continue showed a new question and retained the updated counter.
+On a longer question, scrolling exposed a fourth choice and Hint while
+Check answer retained identical bounds. Preview assembly and lint passed.
+
+Next, review whether the learner can tell when more choices are below the
+fold and consolidate the preview's mixed-language labels. Variety remains
+limited by the reviewed pool. The general bundle contains 11 word-order
+questions, all B1, and no matching questions. The Account and A1/A2
+limitations below still apply. Android Play remains on hold.
+
 ## BMAX offline legacy Android preview — 15 December 2026
 
 The handoff now builds and runs as the separate `learnerPreview` package.
