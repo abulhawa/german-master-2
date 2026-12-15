@@ -1,5 +1,23 @@
 # German Master 2.0 current checkpoint
 
+## Android 0.2.09 release validation — 16 December 2026
+
+Moved the Android candidate to version code 30 following the Play listing's
+existing version code 29. Aligned the eight failing suites with the accepted
+continuous Practice and Settings behavior while preserving draft, feedback,
+receipt and navigation assertions. The HTTP tests now verify the completed
+batch's server receipt before inspecting the next allocated batch. The targeted
+run passed 51 of 53 tests on the first revision. The remaining two failures
+were corrected and the full affected Practice Access suite passed on rerun.
+The earlier full Android CI reproduced the same 25 failures against the old
+revision.
+
+Installed the production version 29 from Play on the OnePlus 5 and verified
+its Play app-signing certificate. This is the baseline for the pending in-place
+test. The separate preview remains installed. The release bundle still requires
+owner signing and Play-signed in-place verification. Vercel automatic deployment
+remains disabled.
+
 ## Android publication preflight — 16 December 2026
 
 The owner authorized Play publication only after green CI and Android tests.

@@ -37,9 +37,9 @@ class LearnerShellTest {
         compose.onNode(hasText("Settings") and hasClickAction()).performClick()
         compose.onNode(hasText("Practice level") and hasClickAction()).performScrollTo().performClick()
         compose.runOnIdle {back.onBackPressed()}
-        compose.onNodeWithText("Account").assertExists()
+        compose.onNode(hasText("Account") and !hasClickAction()).assertExists()
         compose.runOnIdle {back.onBackPressed()}
-        compose.onNodeWithText("A little practice. Lasting progress.").assertExists()
+        compose.onNodeWithText("Your German practice").assertExists()
     }
     @Test fun languageUsesExplicitChoicesAndSignOutRequiresConfirmation() {
         val german=mutableStateOf(false)
@@ -63,7 +63,7 @@ class LearnerShellTest {
         val local = mutableStateOf(false)
         compose.setContent { FoundationTheme { LearnerShell(repo, localOnly = local.value, accountEmail = { "learner@example.test" }) } }
         compose.onNode(hasText("Settings") and hasClickAction()).performScrollTo().performClick()
-        compose.onNodeWithText("Account").performScrollTo().assertExists()
+        compose.onNode(hasText("Account") and !hasClickAction()).performScrollTo().assertExists()
         compose.onNodeWithText("learner@example.test").assertExists()
         compose.onNodeWithText("Grammar").assertDoesNotExist()
         compose.onNodeWithText("Sync all saved work").assertDoesNotExist()
@@ -126,7 +126,7 @@ class LearnerShellTest {
         val repo = repository(true)
         compose.setContent { FoundationTheme { LearnerShell(repo) } }
         compose.waitUntil(10000) { repo.state.catalog != null }
-        compose.onNodeWithText("A little practice. Lasting progress.").assertExists()
+        compose.onNodeWithText("Your German practice").assertExists()
         compose.onNodeWithText("Start practice").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Sync all saved work").assertDoesNotExist()
         compose.onNodeWithText("Downloaded practice").assertDoesNotExist()
@@ -137,7 +137,7 @@ class LearnerShellTest {
         compose.onNode(hasText("Practice level") and hasClickAction()).performScrollTo().performClick()
         compose.onNodeWithText("Save preferences").performScrollTo().assertIsEnabled()
         compose.onNodeWithText("Back to Home").performScrollTo().performClick()
-        compose.onNodeWithText("A little practice. Lasting progress.").assertExists()
+        compose.onNodeWithText("Your German practice").assertExists()
     }
     @Test fun accountBackedHomeCanReadReferenceEvenWithoutAvailablePractice() {
         val repo=repository(true)

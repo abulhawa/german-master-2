@@ -38,7 +38,7 @@ class NativeEntryTest {
         seed(path)
         var requested:String?=null
         compose.setContent {FoundationTheme {NativeGuestEntry(path,false,{}, {requested=it})}}
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("Berufe").performScrollTo().performClick()
         compose.onNodeWithText("Create account").assertDoesNotExist()
         compose.onNodeWithText("Practise German. No account needed.").assertDoesNotExist()
@@ -55,11 +55,11 @@ class NativeEntryTest {
         val path=File(context.cacheDir,"guest-${java.util.UUID.randomUUID()}")
         compose.setContent {FoundationTheme {NativeGuestEntry(path,false,{}, {})}}
         compose.onNodeWithText("Start practice").performScrollTo().performClick()
-        assertEquals(65,NativeGuestStore(path).read().session!!.questions.size)
-        compose.onNodeWithText("Question 1").assertExists()
+        assertEquals(125,NativeGuestStore(path).read().session!!.questions.size)
+        compose.onNodeWithText("Question 1").assertDoesNotExist()
         repeat(5) { compose.onNodeWithText("Skip").performScrollTo().performClick() }
         assertEquals(5,NativeGuestStore(path).read().index)
-        compose.onNodeWithText("Question 6").assertExists()
+        compose.onNodeWithText("Question 6").assertDoesNotExist()
         compose.onNodeWithText("You've practised the available questions").assertDoesNotExist()
     }
     @Test fun pausePreservesDraftAndResumeReturnsToQuestion() {
@@ -67,13 +67,13 @@ class NativeEntryTest {
         val path=File(context.cacheDir,"guest-${java.util.UUID.randomUUID()}")
         seed(path)
         compose.setContent {FoundationTheme {NativeGuestEntry(path,false,{}, {})}}
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("Berufe").performScrollTo().performClick()
         compose.onNodeWithText("Close practice").performScrollTo().performClick()
-        compose.onNodeWithText("Create account").assertExists()
+        compose.onNodeWithText("Continue practice").assertExists()
         assertEquals(AnswerShortAnswer("Berufe"),NativeGuestStore(path).read().draft)
-        compose.onNodeWithText("Keep practising").performClick()
-        compose.onNodeWithText("Question 1").assertExists()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
+        compose.onNodeWithText("Question 1").assertDoesNotExist()
         compose.onNodeWithText("Check answer").assertIsEnabled()
     }
     @Test fun completionKeepsResultsUntilExplicitFinishWithoutAccountPromotion() {
@@ -81,14 +81,15 @@ class NativeEntryTest {
         val path=File(context.cacheDir,"guest-${java.util.UUID.randomUUID()}")
         seed(path,index=4,graded=4,correct=3)
         compose.setContent {FoundationTheme {NativeGuestEntry(path,false,{}, {})}}
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("Skip").performScrollTo().performClick()
         compose.onNodeWithText("You've practised the available questions").assertExists()
         compose.onNodeWithText("4 answered · 1 skipped").assertExists()
         compose.onNodeWithText("Create account").assertDoesNotExist()
         assertEquals(3,NativeGuestStore(path).read().correct)
         compose.onNodeWithText("Finish").performScrollTo().performClick()
-        assertFalse(NativeGuestStore(path).read().started)
+        assertEquals(5, NativeGuestStore(path).read().index)
+        compose.onNodeWithText("Review these questions").assertExists()
     }
     @Test fun guestMultiSlotFirstChoiceSurvivesRestartAndRequiresBothSlots() {
         val context=ApplicationProvider.getApplicationContext<Context>()
@@ -96,13 +97,13 @@ class NativeEntryTest {
         seed(path,index=4)
         var generation by mutableStateOf(0)
         compose.setContent {key(generation) {FoundationTheme {NativeGuestEntry(path,false,{}, {})}}}
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("arbeitest",substring=false).performScrollTo().performClick()
         compose.onNodeWithText("Check answer").assertIsNotEnabled()
         val partial=NativeGuestStore(path).read().draft as AnswerMultiSlot
         assertEquals(listOf(SlotValue("du","arbeitest"),SlotValue("ihr","")),partial.values)
         compose.runOnIdle {generation++}
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("Check answer").assertIsNotEnabled()
         assertEquals(partial,NativeGuestStore(path).read().draft)
         compose.onAllNodesWithText("arbeitet",substring=false).onLast().performScrollTo().performClick()
@@ -114,7 +115,7 @@ class NativeEntryTest {
         val path=File(context.cacheDir,"guest-${java.util.UUID.randomUUID()}")
         seed(path,index=4)
         compose.setContent {FoundationTheme {NativeGuestEntry(path,false,{}, {})}}
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onAllNodesWithText("arbeitet",substring=false).onLast().performScrollTo().performClick()
         compose.onNodeWithText("Check answer").assertIsNotEnabled()
         compose.onNodeWithText("arbeits",substring=false).performScrollTo().performClick()

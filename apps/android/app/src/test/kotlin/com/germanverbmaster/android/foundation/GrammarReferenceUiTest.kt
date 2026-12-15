@@ -24,7 +24,7 @@ class GrammarReferenceUiTest {
         val starter=ContractReader.json.decodeFromString<GuestStarterContent>(context.assets.open("starter.json").bufferedReader().use {it.readText()})
         NativeGuestStore(path).write(NativeGuestState(started=true,session=starter.session))
         compose.setContent {FoundationTheme {NativeGuestEntry(path,false,{},auth::add)}}
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("Berufe").performScrollTo().performClick()
         val before=NativeGuestStore(path).read()
         compose.onNodeWithText("Grammar",substring=false).performScrollTo().performClick()

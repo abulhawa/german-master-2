@@ -84,17 +84,30 @@ class NativePracticeUiTest {
         assertEquals(AnswerChoice(chosen.id), repo.state.practice!!.draft)
         assertEquals(repo.state.practice, LearnerRepository(api, store).state.practice)
     }
-    @Test fun fiveFormsPersistDraftsThenShowFeedbackAndMixedSummary() {
+    @Test fun fiveFormsPersistDraftsAndContinueIntoTheNextBatch() {
         val session = ContractReader.session(requireNotNull(javaClass.classLoader?.getResource("session.json")).readText())
         val answers = ContractReader.attempts(requireNotNull(javaClass.classLoader?.getResource("attempt-batch.json")).readText()).attempts
         val attempts = mutableListOf<Attempt>()
+        val next = session.copy(id = "00000000-0000-4000-8000-000000000022")
+        val completionRequests = mutableListOf<SessionCompletionRequest>()
         val api = object : LearnerApi {
             override suspend fun sync(cursor: String) = SyncPage("v2", emptyList(), cursor, false)
             override suspend fun profile() = LearnerProfile("v2", 0, true, ProfilePreferences("en", "UTC", "B1", 15))
             override suspend fun save(request: ProfileRequest) = profile()
-            override suspend fun catalog() = Catalog("v2", session.contentReleaseId, "unpublished_local_draft", emptyList(), emptyList())
+            override suspend fun catalog(): Catalog {
+                val topic = session.id
+                val label = LocalizedText("Grammar", "Grammatik")
+                return Catalog("v2", session.contentReleaseId, "unpublished_local_draft",
+                    listOf(CatalogTopic(topic, label)),
+                    session.questions.map { CatalogTarget(it.exercise.targetId, topic, label, label, "B1", 1) })
+            }
             override suspend fun targets(cursor: String) = TargetPage("v2", "2026-10-04T10:00:00Z", emptyList(), "", session.id)
-            override suspend fun session(request: SessionRequest) = session
+            override suspend fun session(request: SessionRequest) = next
+            override suspend fun complete(sessionId: String, request: SessionCompletionRequest): SessionCompletionReceipt {
+                assertEquals(session.id, sessionId)
+                completionRequests.add(request)
+                return SessionCompletionReceipt("v2", request.requestId, sessionId, request.mode, 5, 4, 1, 4, "2026-10-04T10:00:00Z")
+            }
             override suspend fun submit(attempt: Attempt): Acknowledgment { attempts.add(attempt); return AttemptAcknowledgment(attempt.attemptId, Evaluation("correct", "test", LocalizedText("Server feedback", "Serverfeedback"), answers[attempt.clientSequence].answer, attempt.assistance.isNotEmpty()), 1) }
             override suspend fun expose(event: ExposureEvent): ExposureAcknowledgment = ExposureAccepted(event.eventId, 1)
         }
@@ -108,7 +121,7 @@ class NativePracticeUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Shorter session: 5 questions available.").assertExists()
+        compose.onNodeWithText("Shorter session: 5 questions available.").assertDoesNotExist()
         for(index in 0..4) {
             when(index) {
                 0 -> { compose.onNodeWithText("Hint").performScrollTo().performClick(); compose.onNodeWithText("Answer", substring = false).performTextInput("Berufe") }
@@ -150,13 +163,11 @@ class NativePracticeUiTest {
                 compose.onNodeWithText(session.questions[index + 1].exercise.prompt).assertIsFocused()
             }
         }
-        compose.onNodeWithText("Practice summary").assertExists()
-        compose.onNodeWithText("Graded: 4 · Skipped: 1 · Correct: 4").assertExists()
-        compose.onNodeWithText("Skills practised").assertExists()
-        compose.onNodeWithText("View Progress").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Your progress").assertExists()
+        compose.waitUntil(10000) { repo.state.practice?.session?.id == next.id }
+        assertEquals(0, repo.state.practice!!.index)
+        assertEquals("full", completionRequests.single().mode)
+        assertEquals(4, attempts.size)
         assertTrue(attempts[0].assistance.contains("hint"))
+        compose.onNodeWithText("Practice summary").assertDoesNotExist()
     }
 }
-

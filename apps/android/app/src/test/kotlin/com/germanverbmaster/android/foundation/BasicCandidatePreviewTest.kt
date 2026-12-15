@@ -93,7 +93,10 @@ class BasicCandidatePreviewTest {
                 val store = AtomicLearnerStore(File(directory, "cache.json"))
                 var lose = true
                 val submissions = mutableListOf<Attempt>()
+                val completions = mutableListOf<SessionCompletionReceipt>()
                 val lossy = object : LearnerApi by api {
+                    override suspend fun complete(sessionId: String, request: SessionCompletionRequest) =
+                        api.complete(sessionId, request).also(completions::add)
                     override suspend fun submit(attempt: Attempt): Acknowledgment {
                         submissions.add(attempt)
                         val receipt = api.submit(attempt)
@@ -129,8 +132,8 @@ class BasicCandidatePreviewTest {
                     repo.answer()
                     assertEquals("correct", repo.state.practice!!.evaluation!!.outcome)
                     assertEquals(rubric.explanation, repo.state.practice!!.evaluation!!.explanation)
-                    repo.continuePractice(); repo.finishPractice()
-                    assertEquals(1, repo.state.practice!!.completionReceipt!!.correctCount)
+                    repo.continuePractice()
+                    assertEquals(1, completions.last().correctCount)
                     repo.discardPractice()
                 }
                 assertEquals(submissions[0], submissions[1])
@@ -144,7 +147,11 @@ class BasicCandidatePreviewTest {
         Harness().use { harness ->
             val directory = Files.createTempDirectory("basic-b2-candidate-native").toFile()
             try {
-                val api = harness.api
+                val completions = mutableListOf<SessionCompletionReceipt>()
+                val api = object : LearnerApi by harness.api {
+                    override suspend fun complete(sessionId: String, request: SessionCompletionRequest) =
+                        harness.api.complete(sessionId, request).also(completions::add)
+                }
                 api.save(ProfileRequest("v2", UUID.randomUUID().toString(), 0,
                     ProfilePreferences("en", "Europe/Berlin", "B2", 5)))
                 val store = AtomicLearnerStore(File(directory, "cache.json"))
@@ -167,8 +174,7 @@ class BasicCandidatePreviewTest {
                     repo.answer()
                     assertEquals("correct", repo.state.practice!!.evaluation!!.outcome)
                     repo.continuePractice()
-                    repo.finishPractice()
-                    assertEquals(1, repo.state.practice!!.completionReceipt!!.correctCount)
+                    assertEquals(1, completions.last().correctCount)
                     repo.discardPractice()
                 }
                 assertEquals(30, harness.command("stats").getValue("evidence").jsonPrimitive.int)

@@ -45,12 +45,12 @@ class MobileDesignScreenshotTest {
     @Test @Config(qualifiers = "w320dp-h720dp-notnight-320dpi")
     fun narrowGermanHome() { mount(true); capture("home-german-320") }
     @Test fun selectedAnswer() {
-        mount(practice=true); compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        mount(practice=true); compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("Berufe").performScrollTo().performClick()
         capture("practice-selected")
     }
     @Test fun incorrectFeedback() {
-        mount(practice=true); compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        mount(practice=true); compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("Berufen").performScrollTo().performClick()
         compose.onNodeWithText("Check answer").performScrollTo().performClick()
         compose.onNodeWithText("Not quite").performScrollTo().assertExists()
@@ -68,8 +68,10 @@ class MobileDesignScreenshotTest {
         val previous=prefs.getString("theme","system")
         try {
             mount(); compose.onNode(hasText("Settings") and hasClickAction()).performClick()
-            compose.onNodeWithText("Dark").performScrollTo().performClick(); capture("settings-dark")
-            compose.onNodeWithText("Light").performScrollTo().performClick(); capture("settings-light")
+            compose.onNode(hasText("Theme") and hasClickAction()).performScrollTo().performClick()
+            compose.onNodeWithText("Dark").performClick(); capture("settings-dark")
+            compose.onNode(hasText("Theme") and hasClickAction()).performScrollTo().performClick()
+            compose.onNodeWithText("Light").performClick(); capture("settings-light")
         } finally {prefs.edit().putString("theme",previous).commit()}
     }
     @Test fun largeTextKeepsStartReachable() {

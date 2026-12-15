@@ -69,14 +69,14 @@ class NativePracticeAccessTest {
             compose.onNode(hasText("Theme") and hasClickAction()).performScrollTo().performClick()
             compose.onNodeWithText("Dark").performClick()
             assertEquals("dark",prefs.getString("theme",null))
-            compose.onNode(hasText("Home") and hasClickAction()).performClick()
-            compose.onNodeWithText("Continue session").performScrollTo().performClick()
+            compose.onNode(hasText("Practice") and hasClickAction()).performClick()
+            compose.onNodeWithText("Continue practice").performScrollTo().performClick()
             val originalSession=requireNotNull(NativeGuestStore(file).read().session).id
             enterAnyDraft(file)
             val expected=NativeGuestStore(file).read()
             assertDraftPreserved(file)
             compose.runOnIdle {generation.value++}
-            compose.onNodeWithText("Continue session").performScrollTo().performClick()
+            compose.onNodeWithText("Continue practice").performScrollTo().performClick()
             assertEquals(originalSession,NativeGuestStore(file).read().session?.id)
             assertDraftPreserved(file)
             assertEquals(expected.session,NativeGuestStore(file).read().session)
@@ -91,21 +91,22 @@ class NativePracticeAccessTest {
     @Test fun practiceHomeHasNoSignInGateAndAccountPagesExplainTheRequirement() {
         val auth = mutableListOf<String>()
         compose.setContent { FoundationTheme { NativeGuestEntry(path(),false,{},auth::add) } }
-        compose.onNodeWithText("A little German.\nA little more confidence.").assertExists()
+        compose.onNodeWithText("Your German practice").assertExists()
         compose.onNodeWithText("Start practice").assertIsEnabled()
         compose.onNodeWithText("Sign in").assertDoesNotExist()
         compose.onNodeWithText("Create account").assertDoesNotExist()
         for(page in listOf("Progress","Settings")) {
             val entry=compose.onNode((hasText(page) or hasContentDescription(page)) and hasClickAction())
             entry.performClick()
-            compose.onNodeWithText(if(page=="Settings") "Sign in to keep your progress." else "This page requires an account. Sign in or create an account to continue.").assertExists()
+            if (page == "Settings") compose.onNode(hasText("Account") and !hasClickAction()).assertExists()
+            else compose.onNodeWithText("This page requires an account. Sign in or create an account to continue.").assertExists()
             compose.onNodeWithText("Sign in").assertIsEnabled()
             compose.onNodeWithText("Create account").assertIsEnabled()
             compose.onNodeWithText("Back to practice").performScrollTo().performClick()
             compose.onNodeWithText("Start practice").assertExists()
         }
         assertTrue(auth.isEmpty())
-        compose.onNode((hasText("Account") or hasText("Settings")) and hasClickAction()).performClick()
+        compose.onNode(hasText("Settings") and hasClickAction()).performClick()
         compose.onNodeWithText("Create account").performScrollTo().performClick()
         assertEquals(listOf("register"),auth)
     }
@@ -118,17 +119,17 @@ class NativePracticeAccessTest {
             if(current==null) NativeGuestEntry(file,false,{}, {mode.value=it})
             else NativeAccountEntry(current,false,{}, {mode.value=it}) {_,_,_->error("No network expected")}
         } }
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         enterAnyDraft(file)
         val expected=NativeGuestStore(file).read()
         assertDraftPreserved(file)
         compose.onNode((hasText("Account") or hasText("Settings")) and hasClickAction()).performClick()
-        compose.onNodeWithText("Sign in").performClick()
+        compose.onNodeWithText("Sign in").performScrollTo().performClick()
         compose.onNodeWithText("Home").performClick()
-        if(compose.onAllNodesWithText("Continue session").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        if(compose.onAllNodesWithText("Continue practice").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         assertDraftPreserved(file)
         compose.onNodeWithText("Close practice").performScrollTo().performClick()
-        compose.onNodeWithText("Keep practising").performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         assertDraftPreserved(file)
         assertEquals(expected.session,NativeGuestStore(file).read().session)
         assertEquals(expected.index,NativeGuestStore(file).read().index)
@@ -146,7 +147,7 @@ class NativePracticeAccessTest {
             if(current==null) NativeGuestEntry(file,false,{}, {mode.value=it})
             else NativeAccountEntry(current,false,{}, {mode.value=it}) {_,_,_->error("No network expected")}
         } }
-        compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         enterAnyDraft(file)
         val expected=NativeGuestStore(file).read()
         assertDraftPreserved(file)
@@ -154,55 +155,55 @@ class NativePracticeAccessTest {
         compose.runOnIdle { back.onBackPressed() }
         compose.onNodeWithText("Check answer").assertExists()
         compose.onNode((hasText("Account") or hasText("Settings")) and hasClickAction()).performClick()
-        compose.onNodeWithText("Sign in").performClick()
+        compose.onNodeWithText("Sign in").performScrollTo().performClick()
         compose.runOnIdle { back.onBackPressed() }
-        if(compose.onAllNodesWithText("Continue session").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Continue session").performScrollTo().performClick()
+        if(compose.onAllNodesWithText("Continue practice").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         assertDraftPreserved(file)
         assertEquals(expected.session,NativeGuestStore(file).read().session)
         assertEquals(expected.index,NativeGuestStore(file).read().index)
         assertEquals(expected.draft,NativeGuestStore(file).read().draft)
         assertEquals(expected.order,NativeGuestStore(file).read().order)
         compose.runOnIdle { back.onBackPressed() }
-        compose.onNodeWithText("Save your progress?").assertExists()
-        compose.onNodeWithText("Keep practising").performClick()
+        compose.onNodeWithText("Continue practice").assertExists()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
         compose.onNodeWithText("Check answer").assertExists()
     }
 
-    @Test fun guestPracticeContinuesPastFirstFiveAndRequiresExplicitDiscardToRestart() {
-        compose.setContent { FoundationTheme { NativeGuestEntry(path(),false,{}, {}) } }
+    @Test fun guestPracticeContinuesPastFirstFiveAndResumesAtTheSavedPosition() {
+        val file = path()
+        compose.setContent { FoundationTheme { NativeGuestEntry(file,false,{}, {}) } }
         compose.onNodeWithText("Start practice").performScrollTo().performClick()
         repeat(5) { compose.onNodeWithText("Skip").performScrollTo().performClick() }
-        compose.onNodeWithText("Question 6").assertExists()
+        assertEquals(5, NativeGuestStore(file).read().index)
+        compose.onNodeWithText("Question 6").assertDoesNotExist()
         compose.onNodeWithText("Sign in").assertDoesNotExist()
         compose.onNodeWithText("Create account").assertDoesNotExist()
         compose.onNodeWithText("Close practice").performClick()
-        compose.onNodeWithText("Leave without saving").performClick()
-        compose.onNodeWithText("Start practice").performScrollTo().performClick()
-        compose.onNodeWithText("Question 1").assertExists()
+        compose.onNodeWithText("Continue practice").performScrollTo().performClick()
+        assertEquals(5, NativeGuestStore(file).read().index)
     }
 
     @Test fun primaryNavigationRemainsAvailableAndTopicsNeverRequiresAnAccount() {
         compose.setContent { FoundationTheme { NativeGuestEntry(path(),false,{}, {}) } }
         val selected=SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Selected,true)
-        compose.onNode(hasText("Home") and selected).assertIsDisplayed()
+        compose.onNode(hasText("Practice") and selected).assertIsDisplayed()
         compose.onNode(hasText("Topics") and hasClickAction()).performClick()
         compose.onNode(hasText("Topics") and selected).assertIsDisplayed()
-        compose.onNodeWithText("Nouns and plurals").assertExists()
-        compose.onNodeWithText("Nouns and plurals").assertIsEnabled()
+        compose.onNodeWithText("Nouns and plurals", substring = true).assertExists()
+        compose.onNodeWithText("Nouns and plurals", substring = true).assertIsEnabled()
         compose.onNodeWithText("Sign in").assertDoesNotExist()
         compose.onNode(hasText("Progress") and hasClickAction()).performClick()
         compose.onNodeWithText("This page requires an account. Sign in or create an account to continue.").assertExists()
-        compose.onNode(hasText("Home") and hasClickAction()).assertIsDisplayed().performClick()
+        compose.onNode(hasText("Practice") and hasClickAction()).assertIsDisplayed().performClick()
         compose.onNodeWithText("Start practice").performScrollTo().performClick()
-        compose.onNode(hasText("Home") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("Practice") and hasClickAction()).assertDoesNotExist()
         compose.onNodeWithText("Close practice").performScrollTo().performClick()
-        compose.onNodeWithText("Leave without saving").performClick()
-        compose.onNode(hasText("Home") and selected).assertIsDisplayed()
+        compose.onNode(hasText("Practice") and selected).assertIsDisplayed()
     }
 
     @Test fun accountRequirementAndAuthOptionsAreLocalized() {
         compose.setContent { FoundationTheme { NativeGuestEntry(path(),true,{}, {}) } }
-        compose.onNodeWithText("Ein wenig Deutsch.\nEin Stück sicherer.").assertExists()
+        compose.onNodeWithText("Deine Deutschübungen").assertExists()
         compose.onNode(hasText("Fortschritt") and hasClickAction()).performClick()
         compose.onNodeWithText("Für diese Seite brauchst du ein Konto. Melde dich an oder erstelle ein Konto, um fortzufahren.").assertExists()
         compose.onNodeWithText("Anmelden").assertIsEnabled()
