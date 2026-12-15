@@ -1,5 +1,28 @@
 # German Master 2.0 current checkpoint
 
+## Android publication preflight — 16 December 2026
+
+The owner authorized Play publication only after green CI and Android tests.
+The candidate at `fb0737ba` did not meet that condition. Local debug assembly
+and lint passed. The full native unit run completed 232 tests with 25 failures
+and one skip. Two failures are in the authoritative HTTP candidate suite and
+23 are native UI, navigation or screenshot assertions. The [full Android CI
+run](https://github.com/abulhawa/german-master-2/actions/runs/49671066962)
+was started for the exact candidate. Web checks, web accessibility and
+repository-safety CI passed for that revision.
+
+Play Console lists version code 29 (0.2.08) as active, and the candidate still
+declares 29. The saved upload keystore certificate matches Play's upload
+certificate. Play signs installed copies with a distinct app signing key. The
+connected phone has only the isolated preview, so the required in-place upgrade
+test of the actual app is pending. No bundle was signed or uploaded and no
+release was published.
+
+Next, reproduce and triage the failing Android suites on the same candidate.
+After the failing tests are resolved, use an unused version code above 29,
+complete owner signing and verify the Play-signed in-place upgrade before
+production publication.
+
 ## Web Practice parity for the word-order handoff — 15 December 2026
 
 Web Practice offers Word order from both the signed-out and signed-in paths,
