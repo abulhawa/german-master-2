@@ -1,5 +1,15 @@
 # German Master 2.0 current checkpoint
 
+## OnePlus 5 development device — 15 December 2026
+
+USB ADB commands succeeded on the OnePlus 5 (Android 15, API 35).
+Neither the store package nor the preview package was present. A localhost
+USB smoke check reached the November web build and fetched its assets in Chrome,
+but Home was not verified. The temporary server and ADB forwarding were stopped.
+The legacy-shell changes are present as uncommitted Android work. Next, resolve
+and review the legacy account and vocabulary wiring, then build a separate
+preview package for physical acceptance on this phone. Android Play remains held.
+
 ## Continuous Practice and compact layouts — 18 November 2026
 
 Owner removed the learner-facing session concept. Signed-in Practice now has
