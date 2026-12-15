@@ -22,7 +22,7 @@ interface PracticeHistoryDao {
     @Update
     suspend fun update(entry: PracticeHistoryEntity)
 
-    @Query("SELECT * FROM practice_history ORDER BY submittedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM practice_history WHERE userId IS NULL ORDER BY submittedAt DESC LIMIT :limit")
     fun observeRecent(limit: Int = 100): Flow<List<PracticeHistoryEntity>>
 
     @Query("SELECT * FROM practice_history WHERE userId = :userId OR userId IS NULL")
@@ -61,7 +61,7 @@ interface PracticeHistoryDao {
           SUM(CASE WHEN result = 'correct' THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as accuracy,
           COUNT(*) as total
         FROM practice_history
-        WHERE submittedAt >= :since
+        WHERE userId IS NULL AND submittedAt >= :since
         """,
     )
     suspend fun statsSince(since: String): AccuracyResult?
@@ -72,6 +72,7 @@ interface PracticeHistoryDao {
                SUM(CASE WHEN result = 'correct' THEN 1 ELSE 0 END) as correctCount,
                COUNT(*) as totalCount
         FROM practice_history
+        WHERE userId IS NULL
         GROUP BY taskType
         """,
     )
@@ -82,17 +83,17 @@ interface PracticeHistoryDao {
         SELECT DATE(submittedAt) as date,
                SUM(CASE WHEN result = 'correct' THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as accuracy
         FROM practice_history
-        WHERE submittedAt >= :since
+        WHERE userId IS NULL AND submittedAt >= :since
         GROUP BY DATE(submittedAt)
         ORDER BY date ASC
         """,
     )
     suspend fun getDailyAccuracy(since: String): List<DailyAccuracy>
 
-    @Query("SELECT DISTINCT taskId FROM practice_history WHERE result = 'correct' AND (:taskType IS NULL OR taskType = :taskType)")
+    @Query("SELECT DISTINCT taskId FROM practice_history WHERE userId IS NULL AND result = 'correct' AND (:taskType IS NULL OR taskType = :taskType)")
     fun observeCorrectTaskIds(taskType: String?): Flow<List<String>>
 
-    @Query("SELECT DISTINCT pos FROM practice_history ORDER BY pos ASC")
+    @Query("SELECT DISTINCT pos FROM practice_history WHERE userId IS NULL ORDER BY pos ASC")
     fun observeDistinctPos(): Flow<List<String>>
 
     @Query(
@@ -101,7 +102,7 @@ interface PracticeHistoryDao {
           SUM(CASE WHEN result = 'correct' THEN 1 ELSE 0 END) as correct,
           SUM(CASE WHEN result = 'incorrect' THEN 1 ELSE 0 END) as wrong
         FROM practice_history
-        WHERE (:allLevels = 1 OR cefrLevel IN (:levels))
+        WHERE userId IS NULL AND (:allLevels = 1 OR cefrLevel IN (:levels))
           AND (:allPos = 1 OR pos IN (:posTypes))
           AND (:collection IS NULL OR collectionsJson LIKE '%"' || :collection || '"%')
           AND taskType = 'vocabulary_drill'

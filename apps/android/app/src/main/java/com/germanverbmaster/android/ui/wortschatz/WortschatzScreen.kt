@@ -22,7 +22,7 @@ fun WortschatzScreen(
         targetLanguage = targetLanguage,
         isDownloading = isDownloading,
         downloadError = downloadError,
-        onTriggerSync = { viewModel.triggerSync(force = true) },
+        onTriggerSync = viewModel::loadBundledVocabulary,
         onSelectTab = viewModel::selectTab,
         onUpdateSearchQuery = viewModel::updateSearchQuery,
         onToggleLevel = viewModel::toggleLevel,

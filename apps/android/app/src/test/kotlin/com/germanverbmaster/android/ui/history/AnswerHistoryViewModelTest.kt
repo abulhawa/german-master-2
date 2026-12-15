@@ -7,7 +7,6 @@ import com.germanverbmaster.android.data.local.entity.PracticeHistoryEntity
 import com.germanverbmaster.android.data.repository.LexemeRepository
 import com.germanverbmaster.android.data.repository.PracticeRepository
 import com.germanverbmaster.android.data.repository.WordRepository
-import com.germanverbmaster.android.domain.usecase.SyncHistoryUseCase
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -30,7 +29,6 @@ class AnswerHistoryViewModelTest {
     private val practiceRepository: PracticeRepository = mockk()
     private val wordRepository: WordRepository = mockk()
     private val lexemeRepository: LexemeRepository = mockk()
-    private val syncHistoryUseCase: SyncHistoryUseCase = mockk()
     private val prefs: com.germanverbmaster.android.data.local.AppPreferences = mockk()
     private val testDispatcher = StandardTestDispatcher()
 
@@ -72,7 +70,6 @@ class AnswerHistoryViewModelTest {
         every { practiceRepository.observeDistinctPos() } returns MutableStateFlow(listOf("V", "N", "Adj"))
         coEvery { lexemeRepository.getByIds(any()) } returns emptyList()
         coEvery { lexemeRepository.getById(any()) } returns null
-        coEvery { syncHistoryUseCase() } returns Unit
         
         coEvery { prefs.getHistoryPos() } returns emptySet()
         coEvery { prefs.getHistoryLevels() } returns emptySet()
@@ -93,7 +90,6 @@ class AnswerHistoryViewModelTest {
             practiceRepository,
             wordRepository,
             lexemeRepository,
-            syncHistoryUseCase,
             prefs,
             SavedStateHandle(),
         )
@@ -117,7 +113,6 @@ class AnswerHistoryViewModelTest {
             practiceRepository,
             wordRepository,
             lexemeRepository,
-            syncHistoryUseCase,
             prefs,
             SavedStateHandle(),
         )
@@ -143,7 +138,6 @@ class AnswerHistoryViewModelTest {
             practiceRepository,
             wordRepository,
             lexemeRepository,
-            syncHistoryUseCase,
             prefs,
             SavedStateHandle(),
         )
@@ -170,7 +164,6 @@ class AnswerHistoryViewModelTest {
             practiceRepository,
             wordRepository,
             lexemeRepository,
-            syncHistoryUseCase,
             prefs,
             savedStateHandle,
         )
@@ -213,7 +206,6 @@ class AnswerHistoryViewModelTest {
             practiceRepository,
             wordRepository,
             lexemeRepository,
-            syncHistoryUseCase,
             prefs,
             SavedStateHandle(),
         )
@@ -251,7 +243,6 @@ class AnswerHistoryViewModelTest {
             practiceRepository,
             wordRepository,
             lexemeRepository,
-            syncHistoryUseCase,
             prefs,
             SavedStateHandle(),
         )

@@ -1,6 +1,5 @@
 package com.germanverbmaster.android.ui.wortschatz
 
-import com.germanverbmaster.android.BuildConfig
 
 import android.content.Context
 import android.util.Log
@@ -21,8 +20,6 @@ import com.germanverbmaster.android.data.util.PosNormalizer
 import com.germanverbmaster.android.data.util.TranslationManager
 import com.germanverbmaster.android.domain.model.PracticeResult
 import com.germanverbmaster.android.domain.usecase.SubmitAnswerUseCase
-import com.germanverbmaster.android.domain.usecase.SyncDataUseCase
-import com.germanverbmaster.android.domain.usecase.SyncHistoryUseCase
 import com.germanverbmaster.android.speech.TextToSpeechHelper
 import com.germanverbmaster.android.ui.components.languageNameMap
 import com.google.mlkit.nl.translate.TranslateLanguage
@@ -120,8 +117,6 @@ class WortschatzViewModel @Inject constructor(
     private val repo: WordRepository,
     private val practiceRepo: PracticeRepository,
     private val submitAnswerUseCase: SubmitAnswerUseCase,
-    private val syncDataUseCase: SyncDataUseCase,
-    private val syncHistoryUseCase: SyncHistoryUseCase,
     private val prefs: AppPreferences,
     private val tts: TextToSpeechHelper,
     private val translationManager: TranslationManager,
@@ -145,11 +140,7 @@ class WortschatzViewModel @Inject constructor(
 
     init {
         // Initial setup for non-filter-dependent observations
-        if (BuildConfig.BUILD_TYPE == "learnerPreview") {
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                repo.seedPreviewWords(PreviewVocabulary.read(context.assets))
-            }
-        } else triggerSync(force = false)
+        loadBundledVocabulary()
         observeMastery()
         observeAutoTranslate()
         observeCurrentWordForAutoTranslate()
@@ -210,40 +201,16 @@ class WortschatzViewModel @Inject constructor(
         }
     }
 
-    fun triggerSync(force: Boolean) {
-        if (BuildConfig.BUILD_TYPE == "learnerPreview") return
-        viewModelScope.launch {
-            val lastSync = prefs.getWortschatzLastSync()
-            val now = System.currentTimeMillis()
-            val twentyFourHours = 24 * 60 * 60 * 1000L
-            val localDatasetVersion = prefs.getWortschatzDatasetVersion()
-            val remoteDatasetVersion = repo.fetchDatasetVersion()
-            val datasetVersionChanged = remoteDatasetVersion != null &&
-                remoteDatasetVersion != localDatasetVersion
-            val localWordsNeedSync = repo.needsSync()
-
-            if (!force && !datasetVersionChanged && !localWordsNeedSync && (now - lastSync) < twentyFourHours) {
-                Log.d("WortschatzViewModel", "Skipping sync, last sync was less than 24h ago")
-                return@launch
-            }
-
-            _state.update { it.copy(isLoading = true, syncError = null) }
+    fun loadBundledVocabulary() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            _state.update { it.copy(syncError = null) }
             try {
-                repo.sync(forceFullRefresh = force || datasetVersionChanged || localWordsNeedSync)
-                syncDataUseCase()
-                syncHistoryUseCase()
-                prefs.setWortschatzLastSync(now)
-
-                if (remoteDatasetVersion != null && remoteDatasetVersion != localDatasetVersion) {
-                    prefs.setWortschatzDatasetVersion(remoteDatasetVersion)
-                }
-
-                Log.d("WortschatzViewModel", "Sync completed successfully")
-            } catch (e: Exception) {
-                Log.e("WortschatzViewModel", "Sync failed", e)
-                _state.update { it.copy(syncError = "Sync fehlgeschlagen: ${e.message}") }
-            } finally {
-                _state.update { it.copy(isLoading = false) }
+                repo.seedBundledWordsIfEmpty { PreviewVocabulary.read(context.assets) }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                Log.e("WortschatzViewModel", "Could not load bundled vocabulary", error)
+                _state.update { it.copy(syncError = "Wortschatz konnte nicht geladen werden.") }
             }
         }
     }

@@ -4,7 +4,7 @@ import android.content.res.AssetManager
 import com.germanverbmaster.android.data.local.entity.WordEntity
 import org.json.JSONObject
 
-/** Approved vocabulary from the legacy repository, bundled only in learnerPreview. */
+/** Approved vocabulary from the legacy repository, bundled for offline use. */
 internal object PreviewVocabulary {
     private val sources = listOf(
         "adjectives" to "Adj", "adverbs" to "Adv", "conjunctions" to "Konj",

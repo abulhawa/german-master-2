@@ -1,5 +1,44 @@
 # German Master 2.0 current checkpoint
 
+## B1/B2 Android replacement candidate — 15 December 2026
+
+The owner approved B1/B2-only Android Practice. The picker offers B1 and B2
+together or separately. A saved A1/A2 Practice level falls back to the combined
+pool. Multiple-choice and gap-choice questions remain available at both levels.
+Wortschatz and B2 Prüfung retain their vocabulary filters and flashcards.
+
+The standard Android launcher now opens the legacy tabs and the keyboard-free
+Practice card. Release bundles the reviewed offline question bank and the
+approved vocabulary seed. The new word-order candidate packs remain in the
+separate preview; the release bank has dedicated word order at B1 only.
+Practice history stays local, and account-owned history from a legacy install is
+excluded from the new local views. The vocabulary seed only runs for an empty
+word table. Room has no destructive fallback and supported migrations no longer
+delete stored rows. The preserved legacy and current version 17 schemas match.
+
+For the in-place test, select a device with the legacy package installed. In
+Android Studio build a signed release APK from this revision with the public
+release Auth configuration and the certificate matching that installed APK.
+Compare version codes and use a candidate code at least as high as the test
+install. For any future Play submission, confirm the live maximum separately.
+Install with replacement and without uninstalling or clearing data. Open
+Wortschatz and B2 Prüfung and reveal a flashcard in each, check the Practice
+picker and answer an MCQ at each level, then close and reopen to verify draft,
+feedback and history. Open Account and verify a fresh email account in an
+approved environment when that test resumes.
+
+Verification passed for the optimized unsigned release APK, release lint,
+30 focused tests and preview assembly. The release manifest retains
+`com.germanverbmaster.android` with version code 29. The APK contains 1,360
+B1 and 1,392 B2 multiple-choice questions, plus gap-choice questions, and
+excludes preview candidate packs. The release guard used a synthetic public
+Auth value for local verification. On the OnePlus 5, an in-place update of
+the isolated preview opened Wortschatz, preserved existing Practice feedback,
+and showed B1 and B2 only in the Practice picker.
+
+The connected device currently contains the isolated preview package only.
+Owner signing and the true in-place device test remain pending. Play is held.
+
 ## German review of the B1/B2 word-order expansion — 15 December 2026
 
 Reviewed the 540 generated questions through their 48 sentence patterns,

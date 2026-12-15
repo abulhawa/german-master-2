@@ -23,7 +23,7 @@ class DatabaseModuleTest {
     }
 
     @Test
-    fun `migration 15 to 17 adds missing collection columns and clears migrated tables`() {
+    fun `migration 15 to 17 adds missing collection columns without deleting saved data`() {
         val db = mockk<SupportSQLiteDatabase>(relaxed = true)
         every { db.query("PRAGMA table_info(`lexemes`)") } answers { tableInfoCursor("id", "lemma") }
         every { db.query("PRAGMA table_info(`task_specs`)") } answers { tableInfoCursor("id", "lexemeId") }
@@ -36,10 +36,10 @@ class DatabaseModuleTest {
         verify(exactly = 1) { db.execSQL("ALTER TABLE task_specs ADD COLUMN collectionsJson TEXT NOT NULL DEFAULT '[]'") }
         verify(exactly = 1) { db.execSQL("ALTER TABLE words ADD COLUMN collectionsJson TEXT NOT NULL DEFAULT '[]'") }
         verify(exactly = 1) { db.execSQL("ALTER TABLE practice_history ADD COLUMN collectionsJson TEXT") }
-        verify(exactly = 1) { db.execSQL("DELETE FROM words") }
-        verify(exactly = 1) { db.execSQL("DELETE FROM lexemes") }
-        verify(exactly = 1) { db.execSQL("DELETE FROM task_specs") }
-        verify(exactly = 1) { db.execSQL("DELETE FROM practice_history") }
+        verify(exactly = 0) { db.execSQL("DELETE FROM words") }
+        verify(exactly = 0) { db.execSQL("DELETE FROM lexemes") }
+        verify(exactly = 0) { db.execSQL("DELETE FROM task_specs") }
+        verify(exactly = 0) { db.execSQL("DELETE FROM practice_history") }
     }
 
     @Test
@@ -57,9 +57,9 @@ class DatabaseModuleTest {
         verify(exactly = 0) { db.execSQL("ALTER TABLE words ADD COLUMN collectionsJson TEXT NOT NULL DEFAULT '[]'") }
         verify(exactly = 0) { db.execSQL("ALTER TABLE practice_history ADD COLUMN collectionsJson TEXT") }
 
-        verify(exactly = 1) { db.execSQL("DELETE FROM words") }
-        verify(exactly = 1) { db.execSQL("DELETE FROM lexemes") }
-        verify(exactly = 1) { db.execSQL("DELETE FROM task_specs") }
-        verify(exactly = 1) { db.execSQL("DELETE FROM practice_history") }
+        verify(exactly = 0) { db.execSQL("DELETE FROM words") }
+        verify(exactly = 0) { db.execSQL("DELETE FROM lexemes") }
+        verify(exactly = 0) { db.execSQL("DELETE FROM task_specs") }
+        verify(exactly = 0) { db.execSQL("DELETE FROM practice_history") }
     }
 }

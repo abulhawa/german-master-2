@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import com.germanverbmaster.android.BuildConfig
 import com.germanverbmaster.android.foundation.*
 import com.germanverbmaster.android.foundation.contract.*
 import com.germanverbmaster.android.domain.model.PracticeMode
@@ -148,36 +149,46 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     var filterType by rememberSaveable {mutableStateOf("")}
     var filterChanged by remember {mutableStateOf(false)}
     val bundle=remember {ContractReader.json.decodeFromString<NativeGuestBundle>(context.assets.open("practice.json").bufferedReader().use{it.readText()})}
-    val previewRevision = remember(legacyFilter != null) {
-        if (legacyFilter == null) null else context.assets.open("word-order-heute.json").bufferedReader().use {
+    val usePreviewPacks = legacyFilter != null && BuildConfig.BUILD_TYPE == "learnerPreview"
+    val previewRevision = remember(usePreviewPacks) {
+        if (!usePreviewPacks) null else context.assets.open("word-order-heute.json").bufferedReader().use {
             ContractReader.json.decodeFromString<PreviewWordOrderRevision>(it.readText())
         }
     }
-    val previewWordOrderPacks = remember(legacyFilter != null) {
+    val previewWordOrderPacks = remember(usePreviewPacks) {
         val expansions = listOf("b1", "b2").flatMap { level -> (1..3).map { "$level-word-order-expansion-$it.json" } }
         val files = listOf("b1-word-order-pilot.json", "b2-word-order-pilot.json") + expansions + "b2-word-order.json"
-        if (legacyFilter == null) emptyList() else files.map { file ->
+        if (!usePreviewPacks) emptyList() else files.map { file ->
             context.assets.open(file).bufferedReader().use {
                 ContractReader.json.decodeFromString<NativeGuestPack>(it.readText())
             }
         }
     }
     val wordOrderOnly = legacyFilter?.first == PracticeMode.WORD_ORDER
-    val oldWordOrder = remember(legacyFilter != null) {
-        if (legacyFilter == null) null else context.assets.open("word-order-expansion-v1.json").bufferedReader().use {
+    val oldWordOrder = remember(usePreviewPacks) {
+        if (!usePreviewPacks) null else context.assets.open("word-order-expansion-v1.json").bufferedReader().use {
             ContractReader.json.decodeFromString<PreviewWordOrderHistory>(it.readText())
         }
     }
     val wordOrderInterval = if (wordOrderOnly) 1 else WORD_ORDER_INTERVAL
     val wordOrderPool = remember(previewWordOrderPacks, legacyFilter) {
-        previewWordOrderPool(previewWordOrderPacks.filter { pack ->
-            legacyFilter == (PracticeMode.ALL to pack.level) ||
-                wordOrderOnly && (legacyFilter?.second == null || legacyFilter.second == pack.level)
-        })
+        if (wordOrderOnly && !usePreviewPacks) {
+            bundle.packs.filter { pack ->
+                pack.learningContext == "general" && (legacyFilter.second == null || legacyFilter.second == pack.level)
+            }.flatMap { pack ->
+                pack.session.questions.filter { it.exercise is ExerciseWordOrder }.map { pack.session to it }
+            }
+        } else {
+            previewWordOrderPool(previewWordOrderPacks.filter { pack ->
+                legacyFilter == (PracticeMode.ALL to pack.level) ||
+                    wordOrderOnly && (legacyFilter.second == null || legacyFilter.second == pack.level)
+            })
+        }
     }
     val packs = bundle.packs.filter { pack ->
         pack.learningContext == learningContext && if (legacyFilter != null) {
-            (legacyFilter.second == null || pack.level == legacyFilter.second) && matchesLegacyMode(pack, legacyFilter.first)
+            pack.level in setOf("B1", "B2") &&
+                (legacyFilter.second == null || pack.level == legacyFilter.second) && matchesLegacyMode(pack, legacyFilter.first)
         } else if (embedded) {
             filterLevel.isEmpty() || pack.level == filterLevel
         } else pack.level == level

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.germanverbmaster.android.BuildConfig
+import com.germanverbmaster.android.learner.NativeReleaseCapabilities
 import com.germanverbmaster.android.R
 import com.germanverbmaster.android.domain.model.AppTheme
 import com.germanverbmaster.android.learner.NativeAccountEntry
@@ -150,12 +151,14 @@ fun AuthScreen(
                                 Text("Create account")
                             }
                         }
-                        OutlinedButton(
-                            onClick = { viewModel.signInWithGoogle(context) },
-                            enabled = uiState !is AuthState.Loading,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Sign in with Google")
+                        if (BuildConfig.BUILD_TYPE == "learnerPreview" && NativeReleaseCapabilities.socialSignIn) {
+                            OutlinedButton(
+                                onClick = { viewModel.signInWithGoogle(context) },
+                                enabled = uiState !is AuthState.Loading,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Sign in with Google")
+                            }
                         }
                     }
                 }

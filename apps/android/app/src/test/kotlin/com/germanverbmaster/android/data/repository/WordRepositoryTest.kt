@@ -2,6 +2,7 @@ package com.germanverbmaster.android.data.repository
 
 import com.germanverbmaster.android.data.local.AppPreferences
 import com.germanverbmaster.android.data.local.dao.WordDao
+import com.germanverbmaster.android.data.local.entity.WordEntity
 import com.germanverbmaster.android.data.remote.SupabaseWordsApi
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -22,6 +23,26 @@ class WordRepositoryTest {
     @Before
     fun setup() {
         repository = WordRepository(dao, api, prefs)
+    }
+
+    @Test
+    fun `bundled seed does not touch an existing vocabulary database`() = runBlocking {
+        coEvery { dao.count() } returns 1
+
+        repository.seedBundledWordsIfEmpty { error("Existing vocabulary should bypass the asset reader") }
+
+        coVerify(exactly = 0) { dao.upsertAll(any()) }
+    }
+
+    @Test
+    fun `bundled seed populates an empty vocabulary database`() = runBlocking {
+        val words = listOf(mockk<WordEntity>())
+        coEvery { dao.count() } returns 0
+        coEvery { dao.upsertAll(words) } returns Unit
+
+        repository.seedBundledWordsIfEmpty { words }
+
+        coVerify(exactly = 1) { dao.upsertAll(words) }
     }
 
     @Test

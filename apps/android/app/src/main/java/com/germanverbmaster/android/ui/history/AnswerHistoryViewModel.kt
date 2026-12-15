@@ -39,7 +39,6 @@ class AnswerHistoryViewModel @Inject constructor(
     private val practiceRepository: PracticeRepository,
     private val wordRepository: WordRepository,
     private val lexemeRepository: LexemeRepository,
-    private val syncHistoryUseCase: com.germanverbmaster.android.domain.usecase.SyncHistoryUseCase,
     private val prefs: AppPreferences,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -56,12 +55,6 @@ class AnswerHistoryViewModel @Inject constructor(
             _filterPosSet.value = prefs.getHistoryPos()
             _filterLevelSet.value = prefs.getHistoryLevels()
             _showLatestOnly.value = prefs.getHistoryLatest()
-
-            try {
-                syncHistoryUseCase()
-            } catch (e: Exception) {
-                android.util.Log.e("AnswerHistoryViewModel", "Failed to sync history", e)
-            }
         }
         observePosOptions()
     }

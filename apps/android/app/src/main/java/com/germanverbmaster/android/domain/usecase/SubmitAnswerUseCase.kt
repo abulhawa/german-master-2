@@ -1,7 +1,6 @@
 package com.germanverbmaster.android.domain.usecase
 
 import com.germanverbmaster.android.data.local.entity.PracticeHistoryEntity
-import com.germanverbmaster.android.data.repository.AuthRepository
 import com.germanverbmaster.android.data.repository.PracticeRepository
 import com.germanverbmaster.android.data.util.DateTimeUtils
 import com.germanverbmaster.android.data.util.PosNormalizer
@@ -12,7 +11,6 @@ import javax.inject.Inject
 
 class SubmitAnswerUseCase @Inject constructor(
     private val practiceRepository: PracticeRepository,
-    private val authRepository: AuthRepository,
 ) {
     suspend operator fun invoke(result: PracticeResult, lemma: String, submitted: String, correct: String) {
         val entity = PracticeHistoryEntity(
@@ -31,7 +29,7 @@ class SubmitAnswerUseCase @Inject constructor(
             hintsUsed   = result.hintsUsed,
             submittedAt = DateTimeUtils.normalizeIso8601(Instant.now().toString()),
             synced      = false,
-            userId      = authRepository.currentUserId
+            userId      = null
         )
         practiceRepository.record(entity)
     }

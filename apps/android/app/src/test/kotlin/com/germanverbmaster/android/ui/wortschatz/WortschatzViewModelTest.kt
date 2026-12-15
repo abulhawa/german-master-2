@@ -11,8 +11,6 @@ import com.germanverbmaster.android.data.repository.WordRepository
 import com.germanverbmaster.android.data.util.ModelDownloadManager
 import com.germanverbmaster.android.data.util.TranslationManager
 import com.germanverbmaster.android.domain.usecase.SubmitAnswerUseCase
-import com.germanverbmaster.android.domain.usecase.SyncDataUseCase
-import com.germanverbmaster.android.domain.usecase.SyncHistoryUseCase
 import com.germanverbmaster.android.speech.TextToSpeechHelper
 import com.google.mlkit.nl.translate.TranslateLanguage
 import io.mockk.coEvery
@@ -44,8 +42,6 @@ class WortschatzViewModelTest {
     private val repo: WordRepository = mockk()
     private val practiceRepo: PracticeRepository = mockk()
     private val submitAnswerUseCase: SubmitAnswerUseCase = mockk()
-    private val syncDataUseCase: SyncDataUseCase = mockk()
-    private val syncHistoryUseCase: SyncHistoryUseCase = mockk()
     private val prefs: AppPreferences = mockk()
     private val tts: TextToSpeechHelper = mockk(relaxed = true)
     private val context: Context = mockk()
@@ -67,18 +63,14 @@ class WortschatzViewModelTest {
         every { Log.d(any(), any()) } returns 0
         every { Log.e(any(), any(), any()) } returns 0
         
-        coEvery { prefs.getWortschatzLastSync() } returns 0L
         coEvery { prefs.getDrillIndex() } returns 0
         coEvery { prefs.getDrillCorrect() } returns 0
         coEvery { prefs.getDrillWrong() } returns 0
         coEvery { prefs.getDrillSeed() } returns null
         coEvery { prefs.setDrillSeed(any()) } returns mockk()
-        coEvery { prefs.setWortschatzLastSync(any()) } returns mockk()
         coEvery { prefs.setDrillIndex(any()) } returns mockk()
         coEvery { prefs.setDrillCorrect(any()) } returns mockk()
         coEvery { prefs.setDrillWrong(any()) } returns mockk()
-        coEvery { prefs.getWortschatzDatasetVersion() } returns null
-        coEvery { prefs.setWortschatzDatasetVersion(any()) } returns mockk()
         coEvery { prefs.getWortschatzLevels() } returns setOf("B2 Beruf")
         coEvery { prefs.getWortschatzPos() } returns emptySet()
         coEvery { prefs.setWortschatzLevels(any()) } returns mockk()
@@ -93,12 +85,8 @@ class WortschatzViewModelTest {
         every { practiceRepo.observeCorrectTaskIds("vocabulary_drill") } returns flowOf(emptySet())
         every { practiceRepo.observeStats(any<List<String>>(), any<List<String>>(), any()) } returns flowOf(DrillStats(0, 0))
         
-        coEvery { repo.fetchDatasetVersion() } returns null
-        coEvery { repo.needsSync() } returns false
-        coEvery { repo.sync(any()) } returns Unit
+        coEvery { repo.seedBundledWordsIfEmpty(any()) } returns Unit
         coEvery { submitAnswerUseCase(any(), any(), any(), any()) } returns Unit
-        coEvery { syncDataUseCase() } returns Unit
-        coEvery { syncHistoryUseCase() } returns Unit
 
         coEvery { modelDownloadManager.isModelDownloaded(any()) } returns true
         every { modelDownloadManager.isDownloading } returns MutableStateFlow(false)
@@ -117,7 +105,7 @@ class WortschatzViewModelTest {
     @Test
     fun `selectTab to DRILL does not reset queue if already built`() = runTest {
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase, 
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
         
@@ -157,7 +145,7 @@ class WortschatzViewModelTest {
         every { practiceRepo.observeCorrectTaskIds("vocabulary_drill") } returns masteredFlow
         
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase, 
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
         
@@ -184,7 +172,7 @@ class WortschatzViewModelTest {
     @Test
     fun `default B2 Beruf selection filters words by b2 beruf collection`() = runTest {
         WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase,
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
 
@@ -200,7 +188,7 @@ class WortschatzViewModelTest {
         coEvery { submitAnswerUseCase(capture(resultSlot), any(), any(), any()) } returns Unit
 
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase,
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
 
@@ -214,62 +202,9 @@ class WortschatzViewModelTest {
     }
 
     @Test
-    fun `triggerSync skips network sync within 24h when dataset version unchanged`() = runTest {
-        val now = System.currentTimeMillis()
-        coEvery { prefs.getWortschatzLastSync() } returns now
-        coEvery { prefs.getWortschatzDatasetVersion() } returns "dataset-v1"
-        coEvery { repo.fetchDatasetVersion() } returns "dataset-v1"
-
-        WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase,
-            prefs, tts, translationManager, modelDownloadManager, context
-        )
-
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify(exactly = 0) { repo.sync(any()) }
-    }
-
-    @Test
-    fun `triggerSync does not skip recent sync when local words need sync`() = runTest {
-        val now = System.currentTimeMillis()
-        coEvery { prefs.getWortschatzLastSync() } returns now
-        coEvery { prefs.getWortschatzDatasetVersion() } returns "dataset-v1"
-        coEvery { repo.fetchDatasetVersion() } returns "dataset-v1"
-        coEvery { repo.needsSync() } returns true
-
-        WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase,
-            prefs, tts, translationManager, modelDownloadManager, context
-        )
-
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify(atLeast = 1) { repo.sync(forceFullRefresh = true) }
-    }
-
-    @Test
-    fun `triggerSync forces full word sync when dataset version changes`() = runTest {
-        val now = System.currentTimeMillis()
-        coEvery { prefs.getWortschatzLastSync() } returns now
-        coEvery { prefs.getWortschatzDatasetVersion() } returns "dataset-v1"
-        coEvery { repo.fetchDatasetVersion() } returns "dataset-v2"
-
-        WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase,
-            prefs, tts, translationManager, modelDownloadManager, context
-        )
-
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify(atLeast = 1) { repo.sync(forceFullRefresh = true) }
-        coVerify(atLeast = 1) { prefs.setWortschatzDatasetVersion("dataset-v2") }
-    }
-
-    @Test
     fun `toggleLevel B2 Beruf clears other levels`() = runTest {
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase,
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
 
@@ -283,7 +218,7 @@ class WortschatzViewModelTest {
     @Test
     fun `toggleLevel A1 removes B2 Beruf`() = runTest {
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase,
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
 
@@ -297,7 +232,7 @@ class WortschatzViewModelTest {
     @Test
     fun `togglePos Alle clears pos filters`() = runTest {
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase,
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
 

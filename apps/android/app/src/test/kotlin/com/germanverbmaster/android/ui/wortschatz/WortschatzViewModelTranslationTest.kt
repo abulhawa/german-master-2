@@ -11,8 +11,6 @@ import com.germanverbmaster.android.data.repository.WordRepository
 import com.germanverbmaster.android.data.util.ModelDownloadManager
 import com.germanverbmaster.android.data.util.TranslationManager
 import com.germanverbmaster.android.domain.usecase.SubmitAnswerUseCase
-import com.germanverbmaster.android.domain.usecase.SyncDataUseCase
-import com.germanverbmaster.android.domain.usecase.SyncHistoryUseCase
 import com.germanverbmaster.android.speech.TextToSpeechHelper
 import com.google.mlkit.nl.translate.TranslateLanguage
 import io.mockk.every
@@ -40,8 +38,6 @@ class WortschatzViewModelTranslationTest {
     private val repo: WordRepository = mockk(relaxed = true)
     private val practiceRepo: PracticeRepository = mockk(relaxed = true)
     private val submitAnswerUseCase: SubmitAnswerUseCase = mockk(relaxed = true)
-    private val syncDataUseCase: SyncDataUseCase = mockk(relaxed = true)
-    private val syncHistoryUseCase: SyncHistoryUseCase = mockk(relaxed = true)
     private val prefs: AppPreferences = mockk(relaxed = true)
     private val tts: TextToSpeechHelper = mockk(relaxed = true)
     private val translationManager: TranslationManager = mockk(relaxed = true)
@@ -91,7 +87,7 @@ class WortschatzViewModelTranslationTest {
         every { prefs.isAiAutoTranslateEnabled } returns flowOf(true)
 
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase, 
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
 
@@ -119,7 +115,7 @@ class WortschatzViewModelTranslationTest {
         io.mockk.coEvery { translationManager.translateDirect(any(), any()) } returns mockTranslation
 
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase, 
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
 
@@ -166,7 +162,7 @@ class WortschatzViewModelTranslationTest {
         io.mockk.coEvery { translationManager.verifyWithRoundTrip(selectedText, any()) } returns mockTranslation
 
         val viewModel = WortschatzViewModel(
-            repo, practiceRepo, submitAnswerUseCase, syncDataUseCase, syncHistoryUseCase, 
+            repo, practiceRepo, submitAnswerUseCase,
             prefs, tts, translationManager, modelDownloadManager, context
         )
 

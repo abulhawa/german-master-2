@@ -2,9 +2,7 @@ package com.germanverbmaster.android
 
 import android.os.Bundle
 import android.content.Intent
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,8 +23,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import com.germanverbmaster.android.learner.LegacyShellAuth
-import com.germanverbmaster.android.foundation.FoundationTheme
-import com.germanverbmaster.android.learner.NativeProviderHost
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -34,53 +30,36 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var shellAuth: LegacyShellAuth
     @Inject lateinit var practiceRepository: dagger.Lazy<PracticeRepository>
     private val themeViewModel: ThemeViewModel by viewModels()
-    private var authCallback by mutableStateOf<Intent?>(null)
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        authCallback=intent
         handleLegacyCallback(intent)
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        authCallback=intent
         enableEdgeToEdge()
-        if (BuildConfig.BUILD_TYPE == "learnerPreview") {
-            handleLegacyCallback(intent)
-            setContent {
-                val theme by themeViewModel.themeMode.collectAsState()
-                val dark = theme == AppTheme.DARK || theme == AppTheme.SYSTEM && isSystemInDarkTheme()
-                GermanVerbMasterTheme(darkTheme = dark) {
-                    AppNavGraph(practiceContent = { mode, level ->
-                        key(mode, level) {
-                            val draftName = if (mode == PracticeMode.ALL && level == null) "gm-legacy-practice"
-                                else "gm-legacy-practice-${mode.name}-${level ?: "all"}"
-                            NativeGuestEntry(
-                                File(noBackupFilesDir, draftName),
-                                resources.configuration.locales[0].language == "de",
-                                {}, {}, embedded = true, legacyFilter = mode to level,
-                                recordPreviewAnswer = practiceRepository.get()::recordPreviewAnswer,
-                            )
-                        }
-                    })
-                }
-            }
-            return
-        }
+        handleLegacyCallback(intent)
         setContent {
-            FoundationTheme {
-                NativeProviderHost(
-                    BuildConfig.V2_AUTH_PROJECT,
-                    BuildConfig.V2_AUTH_PUBLISHABLE_KEY,
-                    BuildConfig.V2_API_ORIGIN,
-                    noBackupFilesDir,
-                    authCallback,
-                )
+            val theme by themeViewModel.themeMode.collectAsState()
+            val dark = theme == AppTheme.DARK || theme == AppTheme.SYSTEM && isSystemInDarkTheme()
+            GermanVerbMasterTheme(darkTheme = dark) {
+                AppNavGraph(practiceContent = { mode, level ->
+                    key(mode, level) {
+                        val draftName = if (mode == PracticeMode.ALL && level == null) "gm-legacy-practice"
+                            else "gm-legacy-practice-${mode.name}-${level ?: "all"}"
+                        NativeGuestEntry(
+                            File(noBackupFilesDir, draftName),
+                            resources.configuration.locales[0].language == "de",
+                            {}, {}, embedded = true, legacyFilter = mode to level,
+                            recordPreviewAnswer = practiceRepository.get()::recordPreviewAnswer,
+                        )
+                    }
+                })
             }
         }
     }
 
     private fun handleLegacyCallback(intent: Intent) {
-        if (BuildConfig.BUILD_TYPE != "learnerPreview" || intent.data == null) return
+        if (!shellAuth.isConfigured || intent.data == null) return
         lifecycleScope.launch {
             try { shellAuth.handleCallback(intent) }
             catch (cancel: CancellationException) { throw cancel }

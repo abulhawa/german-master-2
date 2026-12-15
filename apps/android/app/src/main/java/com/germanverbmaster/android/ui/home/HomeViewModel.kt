@@ -12,15 +12,18 @@ import com.germanverbmaster.android.domain.model.SessionStats
 import com.germanverbmaster.android.domain.model.TaskCard
 import com.germanverbmaster.android.domain.usecase.GetNextTaskUseCase
 import com.germanverbmaster.android.domain.usecase.SubmitAnswerUseCase
-import com.germanverbmaster.android.domain.usecase.SyncDataUseCase
 import com.germanverbmaster.android.speech.TextToSpeechHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+internal fun supportsWordOrder(level: String?): Boolean =
+    level != "B2" || BuildConfig.BUILD_TYPE == "learnerPreview"
 
 data class HomeUiState(
     val isLoading: Boolean = true,
@@ -38,8 +41,6 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     private val getNextTask: GetNextTaskUseCase,
     private val submitAnswer: SubmitAnswerUseCase,
-    private val syncData: SyncDataUseCase,
-    private val syncHistory: com.germanverbmaster.android.domain.usecase.SyncHistoryUseCase,
     private val tts: TextToSpeechHelper,
     private val prefs: AppPreferences,
     practiceRepository: PracticeRepository,
@@ -50,14 +51,12 @@ class HomeViewModel @Inject constructor(
 
     init {
         syncAndLoad()
-        if (BuildConfig.BUILD_TYPE == "learnerPreview") {
-            viewModelScope.launch {
-                practiceRepository.observeTaskTypeStats().collect { rows ->
-                    val counts = rows.firstOrNull { it.taskType == PREVIEW_PRACTICE_TASK_TYPE }
-                    val correct = counts?.correctCount ?: 0
-                    val incorrect = (counts?.totalCount ?: 0) - correct
-                    _state.update { it.copy(stats = SessionStats(correct = correct, incorrect = incorrect)) }
-                }
+        viewModelScope.launch {
+            practiceRepository.observeTaskTypeStats().collect { rows ->
+                val counts = rows.firstOrNull { it.taskType == PREVIEW_PRACTICE_TASK_TYPE }
+                val correct = counts?.correctCount ?: 0
+                val incorrect = (counts?.totalCount ?: 0) - correct
+                _state.update { it.copy(stats = SessionStats(correct = correct, incorrect = incorrect)) }
             }
         }
     }
@@ -69,31 +68,14 @@ class HomeViewModel @Inject constructor(
     private fun syncAndLoad() = viewModelScope.launch {
         _state.update { it.copy(isLoading = true, error = null) }
         
-        val savedMode = prefs.getHomePracticeMode()?.let {
-            try { PracticeMode.valueOf(it) } catch (e: Exception) { null }
-        } ?: PracticeMode.ALL
-        val savedLevel = prefs.getHomeCefrLevel()
-
-        _state.update { it.copy(mode = savedMode, cefrLevel = savedLevel) }
-
-        // 1. Load local data immediately so the app is usable offline/instantly
-        loadNextBatch()
-        _state.update { it.copy(isLoading = false) }
-
-        // 2. Run sync in the background
-        if (BuildConfig.BUILD_TYPE == "learnerPreview") return@launch
-        _state.update { it.copy(isSyncing = true) }
-        try {
-            syncData()
-            syncHistory()
-            // 3. Refresh if sync brought in new/updated tasks
-            loadNextBatch()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            _state.update { it.copy(isOffline = true) }
-        } finally {
-            _state.update { it.copy(isSyncing = false) }
-        }
+        val savedLevel = prefs.getHomeCefrLevel()?.takeIf { it == "B1" || it == "B2" }
+        val savedModeName = prefs.getHomePracticeMode()
+        val savedMode = PracticeMode.entries.firstOrNull { it.name == savedModeName }
+            ?: PracticeMode.ALL
+        val mode = if (savedMode == PracticeMode.WORD_ORDER && !supportsWordOrder(savedLevel)) {
+            PracticeMode.ALL
+        } else savedMode
+        _state.update { it.copy(mode = mode, cefrLevel = savedLevel, isLoading = false) }
     }
 
     fun refresh() {
@@ -110,20 +92,21 @@ class HomeViewModel @Inject constructor(
 
     fun setMode(mode: PracticeMode) {
         _state.update { it.copy(mode = mode) }
-        viewModelScope.launch { 
-            prefs.setHomePracticeMode(mode.name)
-            loadNextBatch() 
-        }
+        viewModelScope.launch { prefs.setHomePracticeMode(mode.name) }
     }
 
     fun setCefrLevel(level: String?) {
-        _state.update { it.copy(cefrLevel = level) }
-        viewModelScope.launch { 
-            prefs.setHomeCefrLevel(level)
-            loadNextBatch() 
+        val supportedLevel = level?.takeIf { it == "B1" || it == "B2" }
+        val mode = _state.updateAndGet {
+            if (it.mode == PracticeMode.WORD_ORDER && !supportsWordOrder(supportedLevel)) {
+                it.copy(cefrLevel = supportedLevel, mode = PracticeMode.ALL)
+            } else it.copy(cefrLevel = supportedLevel)
+        }.mode
+        viewModelScope.launch {
+            prefs.setHomePracticeMode(mode.name)
+            prefs.setHomeCefrLevel(supportedLevel)
         }
     }
-
 
     fun submitResult(task: TaskCard, isCorrect: Boolean, submitted: String, correct: String, responseMs: Int) {
         viewModelScope.launch {

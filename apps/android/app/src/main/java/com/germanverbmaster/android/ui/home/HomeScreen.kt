@@ -202,28 +202,26 @@ private fun PreviewPracticeHeader(
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             TextButton(onClick = { expanded = true }) {
-                Text("${state.cefrLevel ?: label("All levels", "Alle Niveaus")} · $modeLabel",
+                Text("${state.cefrLevel ?: label("B1 and B2", "B1 und B2")} · $modeLabel",
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Icon(Icons.Default.ExpandMore, contentDescription = label("Filters", "Filter"))
             }
             DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(text = { Text(label("Level", "Niveau"), fontWeight = FontWeight.SemiBold) }, onClick = {}, enabled = false)
-                listOf(null, "B1", "B2", "A1", "A2").forEach { level ->
-                    val available = level != "A1" && level != "A2"
+                listOf(null, "B1", "B2").forEach { level ->
                     DropdownMenuItem(
                         text = {
-                            Text(if (available) level ?: label("All levels", "Alle Niveaus")
-                                else "$level · ${label("Unavailable", "Nicht verfügbar")}",
+                            Text(level ?: label("B1 and B2", "B1 und B2"),
                                 fontWeight = if (state.cefrLevel == level) FontWeight.Bold else FontWeight.Normal)
                         },
                         onClick = { setLevel(level); expanded = false },
-                        enabled = available,
                     )
                 }
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text(wordOrder, fontWeight = if (state.mode == PracticeMode.WORD_ORDER) FontWeight.Bold else FontWeight.Normal) },
                     onClick = { setMode(PracticeMode.WORD_ORDER); expanded = false },
+                    enabled = supportsWordOrder(state.cefrLevel),
                 )
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(label("Word type", "Wortart"), fontWeight = FontWeight.SemiBold) }, onClick = {}, enabled = false)
