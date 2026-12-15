@@ -1,5 +1,24 @@
 # German Master 2.0 current checkpoint
 
+## B1/B2 word-order pilot — 15 December 2026
+
+The [family map](content/candidates/word-order-pilot/README.md) defines 12
+families per level, targeting 25 exercises in each family. The pilot adds
+60 original items, 30 per level across all 24 families. Sixteen questions
+accept more than one order, with 18 additional accepted sequences.
+
+The legacy Android preview includes both pilot packs in Practice with
+All word types and an explicit B1 or B2 level. The existing five-question
+cadence continues. The B2 rotation retains the earlier 32-question pack,
+and saved rounds retain their original release. The grading check exercised
+every pilot rubric and the Compose simulation traversed 122 cases, including
+all 60 pilot questions and deliberately wrong arrangements. Preview build
+and lint passed. Both 30-question packs matched the source files in the
+installed APK. The first B1 pilot question graded correctly on the OnePlus 5.
+
+Next, review the pilot before expanding by batches of 100 toward 300 per
+level. Production activation and Android Play remain separate.
+
 ## B2 word-order expansion — 15 December 2026
 
 The legacy Android preview includes 32 new B2 word-order questions in a
