@@ -23,9 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +40,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.germanverbmaster.android.BuildConfig
 import com.germanverbmaster.android.R
 import com.germanverbmaster.android.domain.model.AppTheme
+import com.germanverbmaster.android.learner.NativeAccountEntry
 import com.germanverbmaster.android.ui.theme.ThemeViewModel
 import io.github.jan.supabase.auth.status.SessionStatus
 
@@ -52,11 +57,32 @@ fun AuthScreen(
     val sessionStatus by viewModel.sessionStatus.collectAsState()
     val userEmail by viewModel.userEmail.collectAsState()
     val themeMode by themeViewModel.themeMode.collectAsState()
+    var emailMode by rememberSaveable { mutableStateOf<String?>(null) }
+    val defaultGerman = LocalConfiguration.current.locales[0].language == "de"
+    var german by rememberSaveable { mutableStateOf(defaultGerman) }
 
     LaunchedEffect(uiState) {
         if (uiState is AuthState.Success) {
             onAuthSuccess()
         }
+    }
+
+    LaunchedEffect(sessionStatus) {
+        if (sessionStatus is SessionStatus.Authenticated) emailMode = null
+    }
+    val mode = emailMode
+    if (mode != null && viewModel.signInAvailable && sessionStatus !is SessionStatus.Authenticated) {
+        NativeAccountEntry(
+            mode = mode,
+            german = german,
+            language = { german = !german },
+            navigate = { page -> if (page == null) { emailMode = null; onAuthSuccess() } else emailMode = page },
+            back = { emailMode = if (mode == "sign-in") null else "sign-in" },
+            emailCallbackAvailable = viewModel.emailCallbackAvailable,
+            showSyncDescription = false,
+            submit = viewModel::submitEmail,
+        )
+        return
     }
 
     Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -115,12 +141,22 @@ fun AuthScreen(
                         else -> {}
                     }
 
-                    if (viewModel.signInAvailable) Button(
-                        onClick = { viewModel.signInWithGoogle(context) },
-                        enabled = uiState !is AuthState.Loading,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Sign in with Google")
+                    if (viewModel.signInAvailable) {
+                        Button(onClick = { emailMode = "sign-in" }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Sign in with email")
+                        }
+                        if (viewModel.emailCallbackAvailable) {
+                            OutlinedButton(onClick = { emailMode = "register" }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Create account")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { viewModel.signInWithGoogle(context) },
+                            enabled = uiState !is AuthState.Loading,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Sign in with Google")
+                        }
                     }
                 }
             }

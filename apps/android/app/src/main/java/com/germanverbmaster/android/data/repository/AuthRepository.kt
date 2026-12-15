@@ -22,6 +22,10 @@ class AuthRepository @Inject constructor(
 
     val sessionStatus = client?.auth?.sessionStatus ?: MutableStateFlow<SessionStatus>(SessionStatus.NotAuthenticated())
     val signInAvailable = shellAuth.isConfigured
+    val emailCallbackAvailable = shellAuth.emailCallbackAvailable
+
+    suspend fun submitEmail(action: String, email: String, password: String) =
+        shellAuth.submitEmail(action, email, password)
 
     suspend fun signOut() {
         try {

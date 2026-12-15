@@ -17,7 +17,9 @@ import kotlinx.coroutines.*
 /** Passwords are transient; only explicit submission contacts the identity provider. */
 @Composable
 fun NativeAccountEntry(mode: String, german: Boolean, language: () -> Unit,
-                       navigate: (String?) -> Unit, back: (() -> Unit)? = null, socialSignIn: (suspend (String) -> Unit)? = null, submit: suspend (String,String,String) -> Unit) {
+                       navigate: (String?) -> Unit, back: (() -> Unit)? = null, socialSignIn: (suspend (String) -> Unit)? = null,
+                       emailCallbackAvailable: Boolean = true, showSyncDescription: Boolean = true,
+                       submit: suspend (String,String,String) -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember(mode) { mutableStateOf("") }
     var confirmation by remember(mode) { mutableStateOf("") }
@@ -41,7 +43,7 @@ fun NativeAccountEntry(mode: String, german: Boolean, language: () -> Unit,
                 TextButton(onClick=language,enabled=!busy){Text("English / Deutsch")}
             }
             StudyPageTitle(title)
-            Text(text("Save online progress across devices. Earlier practice stays on this device.","Speichere Online-Fortschritt geräteübergreifend. Bisherige Übungen bleiben auf diesem Gerät."),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
+            if (showSyncDescription) Text(text("Save online progress across devices. Earlier practice stays on this device.","Speichere Online-Fortschritt geräteübergreifend. Bisherige Übungen bleiben auf diesem Gerät."),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
             if(NativeReleaseCapabilities.socialSignIn && mode!="reset" && socialSignIn!=null) {
                 listOf("google" to text("Continue with Google","Mit Google fortfahren"),
                     "azure" to text("Continue with Microsoft","Mit Microsoft fortfahren")).forEach { (provider,label) ->
@@ -87,7 +89,7 @@ fun NativeAccountEntry(mode: String, german: Boolean, language: () -> Unit,
             if(failed) Text(text("Could not complete this request. Check your details and connection, then try again. Your saved work is preserved.","Die Anfrage konnte nicht abgeschlossen werden. Prüfe deine Angaben und Verbindung und versuche es erneut. Gespeicherte Übungen bleiben erhalten."),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
             if(cooldown) Text(text("Wait a minute before requesting another email.","Warte eine Minute, bevor du eine weitere E-Mail anforderst."))
             if(mode!="sign-in") TextButton(onClick={navigate("sign-in")},enabled=!busy){Text(text("Back to sign in","Zurück zur Anmeldung"))}
-            if(mode=="sign-in") {
+            if(mode=="sign-in" && emailCallbackAvailable) {
                 TextButton(onClick={navigate("register")},enabled=!busy){Text(text("Create account","Konto erstellen"))}
                 TextButton(onClick={navigate("reset")},enabled=!busy){Text(text("Forgot password?","Passwort vergessen?"))}
             }

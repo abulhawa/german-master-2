@@ -19,6 +19,10 @@ class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : ViewModel() {
     val signInAvailable = authRepository.signInAvailable
+    val emailCallbackAvailable = authRepository.emailCallbackAvailable
+
+    suspend fun submitEmail(action: String, email: String, password: String) =
+        authRepository.submitEmail(action, email, password)
 
     private val _uiState = MutableStateFlow<AuthState>(AuthState.Idle)
     val uiState: StateFlow<AuthState> = _uiState

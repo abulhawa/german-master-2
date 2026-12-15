@@ -23,6 +23,12 @@ class LegacyShellAuth @Inject constructor(@ApplicationContext private val contex
     }
     private val oauth by lazy { createLearnerAuthClient(context, BuildConfig.V2_AUTH_PROJECT, BuildConfig.V2_AUTH_PUBLISHABLE_KEY, oauthOnly = true) }
 
+    val emailCallbackAvailable = isConfigured && BuildConfig.V2_AUTH_PROJECT == LEARNER_EMAIL_CALLBACK_PROJECT
+
+    suspend fun submitEmail(action: String, email: String, password: String) {
+        submitLearnerEmail(checkNotNull(client), BuildConfig.V2_AUTH_PROJECT, action, email, password)
+    }
+
     suspend fun signIn(activity: Context) {
         val client = checkNotNull(client) { "Sign-in is unavailable in this preview." }
         client.auth.awaitInitialization()

@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.Azure
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -89,14 +88,7 @@ fun NativeProviderHost(project: String, publishableKey: String, origin: String, 
             }
             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))
         }) { action,email,password ->
-            // The accepted web email callback belongs to this production Auth project only.
-            // The recovered production web callbacks were accepted on the clean replacement.
-            require(action == "sign-in" || project == "sqgjsmiaprsuilcjmaav")
-            when(action) {
-                "sign-in" -> client.auth.signInWith(Email) {this.email=email;this.password=password}
-                "register" -> client.auth.signUpWith(Email, redirectUrl="https://germanmaster.qortxai.com/") {this.email=email;this.password=password}
-                "reset" -> client.auth.resetPasswordForEmail(email, redirectUrl="https://germanmaster.qortxai.com/?auth=recovery")
-            }
+            submitLearnerEmail(client, project, action, email, password)
         }
     }
 }

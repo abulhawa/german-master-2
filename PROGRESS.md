@@ -1,5 +1,25 @@
 # German Master 2.0 current checkpoint
 
+## Fresh-account acceptance scope — 15 December 2026
+
+The owner removed migration of legacy learner progress from replacement
+acceptance. Use a new learner account for acceptance.
+
+The legacy Android Account tab opens the existing GM2 email forms when
+Auth is configured. It offers registration and password recovery only
+with the project that owns the existing email callbacks. Practice history
+stays local in this preview.
+
+The local Auth fixture created a fresh account and exercised the Android
+SDK's signup and sign-in calls. It verified that the provider rejected
+sign-in before simulated confirmation and with the wrong password, then
+returned the expected identity after confirmation and cleared the session
+on sign-out. The email form tests passed for password confirmation and
+the reset request. The OnePlus 5 opened the offline Account tab after the
+preview update. The BMAX preview lacks live Auth configuration, so real
+email delivery and sign-in on the phone remain to be verified with an
+approved test environment. Android Play remains on hold.
+
 ## Word-order correction in the legacy Android preview — 15 December 2026
 
 The preview uses a local revision 2 for the `weil … arbeite` exercise. It
