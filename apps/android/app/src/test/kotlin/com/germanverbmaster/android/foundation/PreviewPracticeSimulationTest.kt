@@ -14,6 +14,7 @@ import com.germanverbmaster.android.foundation.contract.*
 import com.germanverbmaster.android.learner.NativeGuestBundle
 import com.germanverbmaster.android.learner.NativeGuestPack
 import com.germanverbmaster.android.learner.PreviewWordOrderRevision
+import com.germanverbmaster.android.learner.PreviewWordOrderHistory
 import com.germanverbmaster.android.learner.hasRepeatedWordBank
 import com.germanverbmaster.android.learner.nativeAnswerReady
 import com.germanverbmaster.android.learner.WORD_ORDER_INTERVAL
@@ -63,6 +64,28 @@ class PreviewPracticeSimulationTest {
         requireNotNull(expansionRoot.resolve("packs").listFiles { file -> file.extension == "json" })
             .sortedBy { it.name }
             .map { ContractReader.json.decodeFromString<NativeGuestPack>(it.readText()) }
+    }
+
+    @Test
+    fun revisedEmbeddedQuestionAcceptsTimeBeforeTheSubjectWhileSavedRevisionKeepsItsRubric() {
+        val historical = ContractReader.json.decodeFromString<PreviewWordOrderHistory>(
+            expansionRoot.resolve("history/word-order-expansion-v1.json").readText(),
+        )
+        assertEquals(540, historical.rubrics.size)
+        assertEquals(6, historical.releases.size)
+        val id = "b2800000-0000-4000-8000-000000001203"
+        val pack = expansion.single { item -> item.session.questions.any { it.exercise.id == id } }
+        val question = pack.session.questions.single { it.exercise.id == id }
+        val exercise = question.exercise as ExerciseWordOrder
+        val reviewed = pack.rubrics.single { it.exerciseId == exercise.id }
+        val original = historical.rubrics.single { it.exerciseId == exercise.id }
+        val alternative = AnswerWordOrder(listOf("t1", "t2", "t3", "t5", "t4", "t6"))
+        val encoded = ContractReader.json.encodeToJsonElement<Answer>(alternative)
+        assertEquals("Es bleibt unklar, ob noch heute die Reparatur abgeschlossen werden kann.",
+            foundationAnswerText(alternative, exercise))
+        assertEquals("correct", OfflineGrader.grade(exercise, reviewed, encoded, emptyList()).outcome)
+        assertEquals("incorrect", OfflineGrader.grade(exercise.copy(revision = 1), original, encoded, emptyList()).outcome)
+        assertFalse(pack.session.contentReleaseId in historical.releases)
     }
 
     @Test

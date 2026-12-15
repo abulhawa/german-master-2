@@ -36,6 +36,12 @@ data class NativeGuestPack(val level:String,val learningContext:String,val topic
 @Serializable
 data class NativeGuestBundle(val packs:List<NativeGuestPack>)
 
+@Serializable
+internal data class PreviewWordOrderHistory(
+    val releases: Map<String, String>,
+    val rubrics: List<OfflineRubric>,
+)
+
 /** A local candidate revision. Existing sessions keep their saved release and revision. */
 @Serializable
 internal data class PreviewWordOrderRevision(
@@ -157,6 +163,11 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
         }
     }
     val wordOrderOnly = legacyFilter?.first == PracticeMode.WORD_ORDER
+    val oldWordOrder = remember(legacyFilter != null) {
+        if (legacyFilter == null) null else context.assets.open("word-order-expansion-v1.json").bufferedReader().use {
+            ContractReader.json.decodeFromString<PreviewWordOrderHistory>(it.readText())
+        }
+    }
     val wordOrderInterval = if (wordOrderOnly) 1 else WORD_ORDER_INTERVAL
     val wordOrderPool = remember(previewWordOrderPacks, legacyFilter) {
         previewWordOrderPool(previewWordOrderPacks.filter { pack ->
@@ -178,8 +189,10 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     var practiceOrigin by rememberSaveable {mutableStateOf("home")}
     val session = state.session ?: legacyContent.session
     val authoredWordOrderPack = previewWordOrderPacks.firstOrNull { it.session.contentReleaseId == session.contentReleaseId }
+    val authoredWordOrderLevel = authoredWordOrderPack?.level ?: oldWordOrder?.releases?.get(session.contentReleaseId)
     val rubrics = if (session.contentReleaseId == legacyContent.session.contentReleaseId) legacyContent.rubrics
-        else bundle.packs.flatMap { it.rubrics } + listOfNotNull(previewRevision?.rubric) + previewWordOrderPacks.flatMap { it.rubrics }
+        else bundle.packs.flatMap { it.rubrics } + listOfNotNull(previewRevision?.rubric) +
+            previewWordOrderPacks.flatMap { it.rubrics } + oldWordOrder?.rubrics.orEmpty()
     val content=GuestStarterContent(session,legacyContent.suggestions + bundle.packs.flatMap {it.suggestions.entries}.associate {it.toPair()},rubrics)
     val scroll=rememberScrollState()
     LaunchedEffect(state.index,state.feedback,screen) {scroll.scrollTo(0)}
@@ -268,7 +281,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                     submittedAnswer = foundationAnswerText(attempt.answer, exercise),
                     correctAnswer = foundationAnswerText(feedback.acceptedAnswer, exercise),
                     responseMs = 0,
-                    cefrLevel = authoredWordOrderPack?.level ?: legacyFilter?.second,
+                    cefrLevel = authoredWordOrderLevel ?: legacyFilter?.second,
                     hintsUsed = attempt.assistance.isNotEmpty(),
                     submittedAt = attempt.answeredAt,
                     remoteId = attempt.attemptId,
@@ -423,7 +436,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                 } else if(loaded.isSuccess) {
                 val exercise=content.session.questions[state.index].exercise
                 val feedback=state.feedback
-                val authoredWordOrder = authoredWordOrderPack != null
+                val authoredWordOrder = authoredWordOrderLevel != null
                 if (!pinnedActions || feedback == null || feedback.completedAnswer == null && exercise !is ExerciseWordOrder) {
                     val hideWordBankPrompt = pinnedActions && hasRepeatedWordBank(exercise)
                     if (authoredWordOrder) {

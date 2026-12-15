@@ -95,7 +95,7 @@ for (const level of levels) {
       }
       const opening = chunks[0].replace(/[,.!?]$/u, "");
       const exercise = {
-        type: "word_order", schemaVersion: 1, id: exerciseId, revision: 1,
+        type: "word_order", schemaVersion: 1, id: exerciseId, revision: 2,
         targetId: id(3, ordinal),
         prompt: `Beginne mit „${opening}“.`,
         instruction: { de: `Beginne mit „${opening}“.`, en: `Begin with “${opening}”.` },
@@ -107,7 +107,7 @@ for (const level of levels) {
       }
       entries.push({
         question: { id: id(2, ordinal), exercise },
-        rubric: { exerciseId, exerciseRevision: 1, explanation: model.explanation, acceptedAnswers, normalizationVersion: model.normalizationVersion },
+        rubric: { exerciseId, exerciseRevision: exercise.revision, explanation: model.explanation, acceptedAnswers, normalizationVersion: model.normalizationVersion },
       });
       index.push({ exerciseId, level, family });
     }
@@ -120,7 +120,7 @@ for (const level of levels) {
       level, learningContext: "general", topicId: id(4, 1),
       title: pilot[level].title,
       session: {
-        apiVersion: "v2", id: id(5, ordinal), contentReleaseId: id(6, ordinal),
+        apiVersion: "v2", id: id(5, ordinal), contentReleaseId: id(7, ordinal),
         questions: batch.map(({ question }) => question),
       },
       rubrics: batch.map(({ rubric }) => rubric),

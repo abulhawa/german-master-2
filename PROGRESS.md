@@ -1,5 +1,18 @@
 # German Master 2.0 current checkpoint
 
+## German review of the B1/B2 word-order expansion — 15 December 2026
+
+Reviewed the 540 generated questions through their 48 sentence patterns,
+phrase combinations and accepted orders. The new preview revision improves
+B1 wording and adds 34 acceptable word orders in three B2 families. The
+600-question bank now has 139 questions with alternative answers. The
+original 540 rubrics remain available for saved preview questions.
+
+The OnePlus 5 completed fresh signup, rejected sign-in before confirmation,
+and showed the signed-in identity after confirmation through a temporary
+local Auth fixture. The owner deferred further signup work. Live email
+delivery and the rest of the on-device account lifecycle remain deferred.
+
 ## B1/B2 word-order expansion to 600 — 15 December 2026
 
 The [expansion generator](content/candidates/word-order-expansion/README.md)

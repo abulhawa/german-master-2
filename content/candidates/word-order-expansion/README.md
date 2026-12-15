@@ -18,6 +18,8 @@ and verify the checked-in assets with the same command plus `--check`.
 Keep generated candidate IDs pinned once they are ready for release. Apply
 grading corrections in a new revision.
 
-Review expanded questions in editorial batches before production activation.
-The generated wording and each family's teaching objective need review
-even when the structural checks and grader agree.
+The German review checked the sentence patterns, phrase substitutions and
+accepted orders across all 24 families. Revision 2 fixes wording in B1
+questions and accepts additional natural orders in the B2 infinitive,
+indirect-question and temporal-clause families. The history asset supplies
+the original rubrics for saved revision 1 questions.
