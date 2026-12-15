@@ -1,5 +1,31 @@
 # German Master 2.0 current checkpoint
 
+## Web Practice parity for the word-order handoff — 15 December 2026
+
+Web Practice offers Word order from both the signed-out and signed-in paths,
+using the same eight source packs as the 600-question Android preview bank.
+The 300 B1 and 300 B2 questions include the latest wording and accepted-order
+revisions. Switching modes leaves the mixed round, MCQ selection and feedback
+intact. Word order can be practised offline, preserves each level's position
+and answer locally, and scopes signed-in storage to the current account and its
+existing local cleanup. The focused question presentation suppresses duplicated
+instructions and shows the submitted order after correct feedback. Signed-out
+mixed Practice has an explicit Save practice action. Close still returns Home
+with the draft preserved.
+
+The new bank is available via Word order. Its attempts stay on the device.
+The Android preview's one-in-five rotation is a parity gap for a future shared
+content release. Server-managed mixed batches and account sync still use the
+current published catalog. To close the mixed-rotation gap before claiming full
+parity, prepare and verify an immutable shared catalog release and its selection
+policy before separate activation approval. The older 32-question preview pack
+and standalone correction are outside the 600-question Web bank.
+
+Local validation exercised all 600 questions and their accepted orders, tested
+switching without claiming or replacing mixed drafts, and verified the guest
+mode at 360 px and 1366 px, including an offline reload. The web deployment
+switch remains off. Play and the real signed Android upgrade test remain held.
+
 ## B1/B2 Android replacement candidate — 15 December 2026
 
 The owner approved B1/B2-only Android Practice. The picker offers B1 and B2

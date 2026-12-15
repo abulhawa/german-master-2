@@ -1,3 +1,5 @@
+import { PracticeModeButton, WordOrderMode, WORD_ORDER_STORAGE_KEY } from './practice-mode';
+import { PracticePrompt } from './practice-prompt';
 import { useLearnerRoute, navigateLearner } from './navigation';
 import { GrammarReference } from './grammar-reference';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -94,9 +96,9 @@ export function OwnedLearnerJourney({ api: suppliedApi, storage: suppliedStorage
   try { saved = deletion.read();signedOut=signout.read();identitySaved=identityMarker.read(); } catch { damaged = true; }
   const locale = (() => { try { return readJourney(storage).locale; } catch { return 'en' as const; } })();
   async function cleanup() {
-      // Only this subject's database and three owned keys; never clear the origin.
+      // Only this subject's database and owned keys; never clear the origin.
       await db.transaction('rw',db.tables,async()=> { for (const table of db.tables) await table.clear(); });
-      for (const key of [STORAGE_KEY,PROFILE_PENDING_KEY,REPORT_KEY]) storage.setItem(key,'');
+      for (const key of [STORAGE_KEY,PROFILE_PENDING_KEY,REPORT_KEY,WORD_ORDER_STORAGE_KEY]) storage.setItem(key,'');
   }
   async function remove() {
     const work = () => {signout.assertActive();return deletion.deliver(rawApi,cleanup, () => refresh(v=>v+1));};
@@ -142,6 +144,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
   const [catalogFailed, setCatalogFailed] = useState(false);
   const selectedId=route.selectedId;
   const [busy, setBusy] = useState(false);
+  const [wordOrder, setWordOrder] = useState(false);
   const [transitioningBatch, setTransitioningBatch] = useState(false);
   const [syncRevision, setSyncRevision] = useState(0);
   const lock = useRef(false);
@@ -347,6 +350,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
     </aside>}
     <div className="gm-column gm-workspace-content">
       {view === 'practice' ? <header className="gm-practice-header"><strong>German Master</strong>
+        <PracticeModeButton locale={state.locale} wordOrder={wordOrder} disabled={busy} onToggle={() => setWordOrder(value => !value)}/>
         <FoundationButton className="gm-secondary" disabled={busy} onClick={() => navigate("home")}>{c.close}</FoundationButton>
         <GrammarReference locale={state.locale}/>
       </header> : <header className="gm-workspace-header"><span>{view === 'home' ? s.homeLabel : s.workspace}</span>{confirmed && <span className="gm-status"><span className="gm-status-dot" aria-hidden="true"/>{s.confirmed}</span>}</header>}
@@ -407,7 +411,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
         </PracticeCard>}
         {view === 'home' && !setup && <div className="gm-home-footer"><FoundationButton className="gm-text-button gm-secondary" disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{c.refresh}</FoundationButton></div>}
         {view === 'account' && !authenticated && api.deleteLearner && <PrivacyDeletion locale={state.locale} pending={false} confirmed={false} blocked={busy || loaded.damaged} remove={onDelete} />}
-        {view === "practice" && <>
+        {view === "practice" && (wordOrder ? <WordOrderMode locale={state.locale} owner={account.identity.subject} storage={storage} preferredLevel={profile?.preferences.level === "B2" ? "B2" : "B1"}/> :
           <PracticeCard>
             {!p?.session ? <><h1 ref={heading} tabIndex={-1}>{c.loading}</h1><FoundationButton disabled={busy || !canPractice} onClick={() => void start()}>{c.retry}</FoundationButton></> : transitioningBatch ? <h1 ref={heading} tabIndex={-1}>{c.loading}</h1> : complete ? <>
               <h1 ref={heading} tabIndex={-1}>{state.locale === 'de' ? 'Weiter üben' : 'Continue practising'}</h1>
@@ -415,7 +419,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
               <FoundationButton className="gm-secondary" onClick={() => navigate("topics")}>{state.locale === 'de' ? 'Anderes Thema wählen' : 'Choose another topic'}</FoundationButton>
             </> : exercise ? <>
               {catalog?.targets.find(t => t.id === exercise.targetId)?.title[state.locale] && <p className="gm-practice-target">{catalog.targets.find(t => t.id === exercise.targetId)!.title[state.locale]}</p>}
-              <p>{exercise.instruction[state.locale]}</p><h1 ref={heading} tabIndex={-1} lang="de">{exercise.prompt}</h1>
+              <PracticePrompt heading={heading} exercise={exercise} locale={state.locale}/>
               <fieldset className="gm-answer-group" disabled={!!p.pending || !!p.pendingExposure || !!p.evaluation || p.rejected || busy} onKeyDown={event => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat || !(event.target instanceof HTMLInputElement) || event.target.type !== "text") return;
                 event.preventDefault();
@@ -432,13 +436,13 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
               {p.rejected && <p role="alert">{p.pendingExposure ? c.skipRejected : c.rejected} {c.discardNote}</p>}
               {p.evaluation && p.pending && <PracticeFeedback completedAnswer={p.evaluation.completedAnswer} regionRef={feedback} correct={p.evaluation.outcome === "correct"}
                 outcome={p.evaluation.outcome === "correct" ? c.correct : c.incorrect}
-                answer={answerText(p.pending.answer, p.session, p.index)} accepted={answerText(p.evaluation.acceptedAnswer, p.session, p.index)}
+                answer={answerText(p.pending.answer, p.session, p.index)} accepted={answerText(exercise.type === 'word_order' && p.evaluation.outcome === 'correct' ? p.pending.answer : p.evaluation.acceptedAnswer, p.session, p.index)}
                 answerLabel={c.yourAnswer} acceptedLabel={c.acceptedAnswer} explanation={p.evaluation.explanation[state.locale]}
                 nextLabel={c.next} onNext={next} disabled={busy} />}
             </> : null}
           </PracticeCard>
-        </>}
-      {!loaded.damaged && <ContentReport key={syncRevision} owner={owner} question={view === 'practice' && !complete ? p?.session?.questions[p.index] : undefined} locale={state.locale} storage={storage} send={api.report} />}
+        )}
+      {!loaded.damaged && <ContentReport key={syncRevision} owner={owner} question={view === 'practice' && !wordOrder && !complete ? p?.session?.questions[p.index] : undefined} locale={state.locale} storage={storage} send={api.report} />}
         {view === "progress" && !setup && <>
           <div className="gm-page-heading"><h1 ref={heading} tabIndex={-1}>{c.confirmed}</h1><p>{c.explanation}</p></div>
           {confirmed && <div className="gm-progress-overview" aria-label={s.progressOverview}>

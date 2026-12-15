@@ -1,8 +1,10 @@
-import { useLearnerRoute, navigateLearner, guardLearnerNavigation, type LearnerView } from './navigation';
+import { PracticeModeButton, WordOrderMode } from './practice-mode';
+import { PracticePrompt } from './practice-prompt';
+import { useLearnerRoute, navigateLearner } from './navigation';
 
 import { GrammarReference } from './grammar-reference';
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Home, ChartNoAxesColumn, BookOpen, UserRound, ArrowRight, Settings } from "lucide-react";
 import { useAppearance, type Appearance } from './appearance';
@@ -45,11 +47,11 @@ const SAVE_OWNER_KEY='german-master-v2:save-practice-owner';
 const PREFERENCES_KEY='german-master-v2:practice-preferences';
 
 function guestRaw(){
-  const temporary=(window.localStorage.getItem(TEMPORARY_KEY) ?? window.sessionStorage.getItem(TEMPORARY_KEY));
-  if(temporary)return temporary;
+  const temporary = window.sessionStorage.getItem(TEMPORARY_KEY);
+  if (temporary) return temporary;
   // A pending handoff belongs to its initiating tab, including after reload.
-  if(window.localStorage.getItem(SAVE_INTENT_KEY) && !hasGuestSaveIntent())return null;
-  return window.localStorage.getItem(GUEST_STORAGE_KEY);
+  if (window.localStorage.getItem(SAVE_INTENT_KEY) && !hasGuestSaveIntent()) return null;
+  return window.localStorage.getItem(TEMPORARY_KEY) ?? window.localStorage.getItem(GUEST_STORAGE_KEY);
 }
 
 const SaveIntentSchema=z.object({round:z.string().uuid(),subject:z.string().uuid().nullable(),owner:z.string().uuid(),snapshot:z.string()});
@@ -61,8 +63,8 @@ function saveIntent(){
 }
 export function hasGuestSaveIntent(){try{return !!saveIntent();}catch{return false;}}
 
-export function authorizeGuestSave(){
-  const raw=guestRaw();if(!raw)throw Error('No practice to save');
+export function authorizeGuestSave(round?: GuestState){
+  const raw=round ? JSON.stringify(round) : guestRaw();if(!raw)throw Error('No practice to save');
   const state=GuestStateSchema.parse(JSON.parse(raw));if(!state.session)throw Error('No round to save');
   const pending=window.localStorage.getItem(SAVE_INTENT_KEY);
   const current=saveIntent();
@@ -80,7 +82,7 @@ export function clearGuestPractice(){
     window.sessionStorage.removeItem(SAVE_OWNER_KEY);
   }
   window.sessionStorage.removeItem(TEMPORARY_KEY);
-  window.localStorage.removeItem(TEMPORARY_KEY);
+  if (!window.localStorage.getItem(SAVE_INTENT_KEY)) window.localStorage.removeItem(TEMPORARY_KEY);
 }
 
 type Locale = "en" | "de";
@@ -532,12 +534,7 @@ export function GuestStarterJourney({
   function setView(view:'home'|'practice'|'progress'|'topics'|'downloads'|'account'){navigateLearner(view);}
 
   const [closing,setClosing]=useState(false);
-
-  const destination=useRef<LearnerView>('home');
-
-  const bypass=useRef(false);
-
-  const lastView=useRef(view);
+  const [wordOrder, setWordOrder] = useState(false);
 
   const [topic,setTopic]=useState<string|null>(null);
 
@@ -546,9 +543,12 @@ export function GuestStarterJourney({
   const active = !!state.session && !complete;
   const question = active ? state.session!.questions[state.index] : null;
 
-  function saveToAccount(mode:AuthMode){try{authorizeGuestSave();bypass.current=true;onAuth(mode);}catch{setStorageError(true);}}
-
-  function discard(){try{clearGuestPractice();setState({...emptyGuestState(),locale:state.locale,level:state.level,learningContext:state.learningContext});setClosing(false);bypass.current=true;navigateLearner(destination.current);bypass.current=false;}catch{setStorageError(true);}}
+  function saveToAccount(mode:AuthMode){
+    try {
+      authorizeGuestSave(state);
+      onAuth(mode);
+    } catch { setStorageError(true); }
+  }
 
   const learningContext=releaseCapabilities.workplacePractice ? state.learningContext : 'general';
   const packs=practiceBundle.packs.filter(p=>p.level===state.level&&p.learningContext===learningContext);
@@ -558,7 +558,9 @@ export function GuestStarterJourney({
     try {
       const parsed = GuestStateSchema.parse(next);
 
-      window.localStorage.setItem(TEMPORARY_KEY, JSON.stringify(parsed));
+      const snapshot = JSON.stringify(parsed);
+      window.localStorage.setItem(TEMPORARY_KEY, snapshot);
+      window.sessionStorage.setItem(TEMPORARY_KEY, snapshot);
 
       window.localStorage.setItem(PREFERENCES_KEY,JSON.stringify({locale:parsed.locale,level:parsed.level,learningContext:parsed.learningContext}));
 
@@ -581,6 +583,7 @@ export function GuestStarterJourney({
       clearGuestPractice();
 
       window.localStorage.setItem(TEMPORARY_KEY,JSON.stringify(fresh));
+      window.sessionStorage.setItem(TEMPORARY_KEY,JSON.stringify(fresh));
 
       setState(fresh);
       setDamaged(false);
@@ -626,7 +629,7 @@ export function GuestStarterJourney({
       savePromptDismissed: false,
     };
 
-    if (commit(next)) {bypass.current=false;setClosing(false);setView("practice");}
+    if (commit(next)) {setClosing(false);setView("practice");}
 
   }
 
@@ -674,7 +677,7 @@ export function GuestStarterJourney({
 
     <h1 id="save-title">{state.locale==='de'?'Fortschritt speichern?':'Save your progress?'}</h1>
 
-    <p>{state.locale==='de'?'Ohne Konto geht diese Übung beim Verlassen verloren.':'Without an account, this practice will be lost when you leave.'}</p>
+    <p>{state.locale==='de'?'Speichere diese Übung in deinem Konto.':'Save this round to your account.'}</p>
 
     {storageError&&<p role="alert">{c.storageError}</p>}
 
@@ -682,9 +685,7 @@ export function GuestStarterJourney({
 
     <FoundationButton onClick={()=>saveToAccount('sign-in')}>{c.signIn}</FoundationButton>
 
-    <FoundationButton className="gm-secondary" onClick={discard}>{state.locale==='de'?'Ohne Speichern verlassen':'Leave without saving'}</FoundationButton>
-
-    <FoundationButton className="gm-secondary" onClick={()=>{setClosing(false);bypass.current=true;navigateLearner(state.session?'practice':'home');bypass.current=false;}}>{c.keep}</FoundationButton>
+    <FoundationButton className="gm-secondary" onClick={() => setClosing(false)}>{c.keep}</FoundationButton>
 
   </div></PracticeCard></div></main>;
 
@@ -748,8 +749,10 @@ export function GuestStarterJourney({
   return <main className="gm-foundation gm-workspace gm-focused" data-theme={appearance.theme} lang={state.locale}><div className="gm-column gm-workspace-content">
     <header className="gm-practice-header"><strong>German Master</strong>
       <div className="gm-guest-practice-actions">
+        <PracticeModeButton locale={state.locale} wordOrder={wordOrder} onToggle={() => setWordOrder(value => !value)}/>
         <GrammarReference locale={state.locale}/>
         <FoundationButton className="gm-secondary" onClick={() => setView("account")}>{c.account}</FoundationButton>
+        {!wordOrder && active && <FoundationButton className="gm-secondary" onClick={() => setClosing(true)}>{state.locale === "de" ? "Übung speichern" : "Save practice"}</FoundationButton>}
 
         <FoundationButton className="gm-secondary" onClick={() => setView("home")}>{c.close}</FoundationButton>
 
@@ -757,7 +760,7 @@ export function GuestStarterJourney({
     </header>
     {storageError && <p role="alert">{c.storageError}</p>}
 
-    {complete ? <PracticeCard>
+    {wordOrder ? <WordOrderMode locale={state.locale} preferredLevel={state.level === "B2" ? "B2" : "B1"}/> : complete ? <PracticeCard>
 
       <h1>{c.complete}</h1>
 
@@ -770,7 +773,7 @@ export function GuestStarterJourney({
       <FoundationButton className="gm-secondary" onClick={()=>setView("home")}>{c.finish}</FoundationButton>
 
     </PracticeCard> : question ? <PracticeCard>
-      {question.exercise.type !== "short_answer" && <p>{question.exercise.instruction[state.locale]}</p>}<h1 lang="de">{question.exercise.prompt}</h1>
+      <PracticePrompt exercise={question.exercise} locale={state.locale}/>
       {!state.feedback && <fieldset className="gm-answer-group" disabled={storageError}>
         <ExerciseInput key={question.id} exercise={question.exercise} locale={state.locale} initialAnswer={state.draft as Answer | null}
           onAnswer={() => {}} onDraft={draft => commit({ ...state, draft })} suggestions={starterSuggestions[question.exercise.id]} />
@@ -782,7 +785,7 @@ export function GuestStarterJourney({
         <FoundationButton className="gm-secondary" disabled={storageError} onClick={skip}>{c.skip}</FoundationButton></>}
       {state.feedback && <PracticeFeedback completedAnswer={state.feedback.completedAnswer} correct={state.feedback.outcome === "correct"}
         outcome={state.feedback.outcome === "correct" ? c.correct : c.incorrect}
-        answer={answerText(state.draft as Answer, state.session!, state.index)} accepted={answerText(state.feedback.acceptedAnswer, state.session!, state.index)}
+        answer={answerText(state.draft as Answer, state.session!, state.index)} accepted={answerText(question.exercise.type === 'word_order' && state.feedback.outcome === 'correct' ? state.draft as Answer : state.feedback.acceptedAnswer, state.session!, state.index)}
         answerLabel={c.yourAnswer} acceptedLabel={c.accepted} explanation={state.feedback.explanation[state.locale]}
         nextLabel={c.next} onNext={next} disabled={storageError} />}
     </PracticeCard> : null}

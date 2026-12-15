@@ -101,7 +101,6 @@ it("blocks a second tab offline and reloads the exact frozen skip after acknowle
   api.expose = vi.fn(async event => ({ eventId: event.eventId, status: "duplicate", serverSequence: 1 }));
   // The real route is retained on handoff; explicitly reopen after storage recovers.
   fireEvent.click(b.getByText("Close practice"));
-  fireEvent.click(b.getByText("Save and return Home"));
   if(b.queryByText("Continue practice"))fireEvent.click(b.getByText("Continue practice")); await b.findByLabelText("Your answer");
   expect(b.getByLabelText("Your answer")).toHaveValue("offline draft");
   await waitFor(()=>expect(b.getByText("Retry skip")).toBeEnabled());

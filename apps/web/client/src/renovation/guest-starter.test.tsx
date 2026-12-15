@@ -32,6 +32,18 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
+it('lets a guest switch to word order and back without changing a mixed-practice draft', async () => {
+  render(<GuestStarterJourney onAuth={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Start practice' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Berufe' }));
+  const saved = localStorage.getItem(TEMPORARY_KEY);
+  fireEvent.click(screen.getByRole('button', { name: 'Word order', exact: true }));
+  expect(await screen.findByRole('combobox', { name: 'Level' })).toHaveValue('B1');
+  fireEvent.click(screen.getByRole('button', { name: 'Mixed practice', exact: true }));
+  expect(screen.getByRole('radio', { name: 'Berufe' })).toBeChecked();
+  expect(localStorage.getItem(TEMPORARY_KEY)).toBe(saved);
+});
+
 it("starts real guest practice without authentication and restores the saved draft/feedback", () => {
   const onAuth = vi.fn();
   render(<GuestStarterJourney onAuth={onAuth} />);
@@ -100,12 +112,11 @@ it("preserves the full draft through explicit save, cancelled authentication and
  fireEvent.click(screen.getByRole('button',{name:'Start practice'}));
  fireEvent.click(screen.getByRole('radio',{name:'Berufe'}));
  const draft=localStorage.getItem(TEMPORARY_KEY);
- fireEvent.click(screen.getByRole('button',{name:'Account',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Save practice',exact:true}));
  fireEvent.click(screen.getByRole('button',{name:'Sign in',exact:true}));
  expect(auth).toHaveBeenCalledWith('sign-in');
- expect(localStorage.getItem(GUEST_STORAGE_KEY)).toBeNull();
+ expect(localStorage.getItem(GUEST_STORAGE_KEY)).toBe(draft);
  cleanup();render(<GuestStarterJourney onAuth={auth}/>);
- fireEvent.click(screen.getByRole('button',{name:'Back to practice'}));
  expect(screen.getByRole('radio',{name:'Berufe'})).toBeChecked();
  expect(localStorage.getItem(TEMPORARY_KEY)).toBe(draft);
 });

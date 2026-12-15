@@ -74,6 +74,22 @@ it('keeps an account-backed draft intact while reading the same grammar referenc
   expect(screen.getByLabelText('Your answer')).toHaveValue('reference draft');
   expect(api.submit).not.toHaveBeenCalled();
 });
+it('lets a signed-in learner switch to word order without replacing or syncing the mixed draft', async () => {
+  const api = apiFixture();
+  render(<LearnerJourney api={api} revoke={async () => {}} />);
+  const start = await screen.findByRole('button', { name: 'Start short practice' });
+  await waitFor(() => expect(start).toBeEnabled());
+  fireEvent.click(start);
+  fireEvent.change(await screen.findByLabelText('Your answer'), { target: { value: 'mixed draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Word order', exact: true }));
+  expect(await screen.findByRole('combobox', { name: 'Level' })).toHaveValue('B1');
+  fireEvent.click(screen.getByRole('button', { name: 'Skip', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mixed practice', exact: true }));
+  expect(screen.getByLabelText('Your answer')).toHaveValue('mixed draft');
+  expect(api.expose).not.toHaveBeenCalled();
+  expect(api.submit).not.toHaveBeenCalled();
+});
+
 it('retains selected choices while saving and after feedback, then focuses the next prompt', async () => {
   const formats = SessionSchema.parse(formatSample);
   const api = apiFixture();

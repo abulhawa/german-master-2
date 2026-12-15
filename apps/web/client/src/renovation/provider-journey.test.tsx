@@ -168,7 +168,7 @@ it('saves an unanswered authorized round automatically after explicit sign-in',a
     const f=fixture();render(<ProviderLearnerJourney host={f.host} origin="https://api.example" />);
     fireEvent.click(await screen.findByRole('button',{name:'Start practice'}));
     original=JSON.parse(sessionStorage.getItem('german-master-v2:temporary-practice')!);
-    fireEvent.click(screen.getByRole('button',{name:'Close practice'}));
+    fireEvent.click(screen.getByRole('button',{name:'Save practice',exact:true}));
     fireEvent.click(screen.getByRole('button',{name:'Sign in',exact:true}));
     fireEvent.change(screen.getByLabelText('Email'),{target:{value:'learner@example.test'}});
     fireEvent.change(screen.getByLabelText('Password'),{target:{value:'synthetic-test-password'}});
