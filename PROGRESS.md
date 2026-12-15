@@ -1,5 +1,22 @@
 # German Master 2.0 current checkpoint
 
+## Legacy Practice choices fit on screen — 15 December 2026
+
+The Android handoff preview omits redundant directions on multiple-choice
+and single-gap questions. Single gaps also omit the repeated slot heading.
+Choice rows retain a 48 dp minimum touch target. Reordering and multi-gap
+questions retain their instructions. On the OnePlus 5 the long question
+about resolving a conflict showed all four choices, Hint and Check answer
+without a swipe. Submitting the correct option updated the counter and
+showed the completed sentence and explanation. In the debug fixture on the
+same phone, dragging reordered placed tokens and the completed sentence
+serialized as a word-order answer. Assembly, preview lint and seven
+focused input and grading tests passed.
+
+The handoff branch is the GitHub sync target for this work. Next, sample more
+long prompts and larger system text sizes. Keep the existing preview
+limitations and Play hold.
+
 ## Legacy Practice action placement — 15 December 2026
 
 The OnePlus learner simulation found that Check answer and Continue usually

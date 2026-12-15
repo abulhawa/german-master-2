@@ -19,7 +19,8 @@ import com.germanverbmaster.android.foundation.contract.*
 /** Stateless answer controls: the caller persists a draft before displaying its next state. */
 @Composable
 fun LowTypingInput(exercise: Exercise, draft: Answer?, order: List<String> = emptyList(), german: Boolean = false,
-                   onDraft: (Answer) -> Unit, onOrder: (List<String>) -> Unit = {}, readOnly: Boolean = false) {
+                   onDraft: (Answer) -> Unit, onOrder: (List<String>) -> Unit = {}, readOnly: Boolean = false,
+                   compactChoices: Boolean = false) {
     var activeLeft by remember(exercise.id) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -34,7 +35,7 @@ fun LowTypingInput(exercise: Exercise, draft: Answer?, order: List<String> = emp
     val moveRight = stringResource(R.string.practice_move_right)
     @Composable fun option(label: String, selected: Boolean = false, enabled: Boolean = true, choice: Boolean = false, click: () -> Unit) {
         if (choice) {
-            ChoiceOption(label, selected, enabled && !readOnly, click)
+            ChoiceOption(label, selected, enabled && !readOnly, compact = compactChoices, choose = click)
             return
         }
         val colors = MaterialTheme.colorScheme
@@ -58,7 +59,7 @@ fun LowTypingInput(exercise: Exercise, draft: Answer?, order: List<String> = emp
         is ExerciseGapChoice -> {
             val selections = (draft as? AnswerGapChoice)?.selections.orEmpty()
             exercise.slots.forEach { slot ->
-                Text(slot.label, Modifier.semantics { heading() })
+                if (!compactChoices || exercise.slots.size > 1) Text(slot.label, Modifier.semantics { heading() })
                 slot.options.forEach { item ->
                     option(item.text, selections.any { it.slotId == slot.id && it.optionId == item.id }, choice = true) {
                         onDraft(AnswerGapChoice(selections.filter { it.slotId != slot.id } + GapSelection(slot.id, item.id)))

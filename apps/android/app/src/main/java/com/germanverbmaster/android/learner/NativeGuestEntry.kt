@@ -226,6 +226,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
         }
     }
     val pinnedActions = legacyFilter != null
+    val simpleChoice = pinnedActions && (exercise is ExerciseChoice || exercise is ExerciseGapChoice && exercise.slots.size == 1)
     Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=if (pinnedActions) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,containerColor=MaterialTheme.colorScheme.background,
         bottomBar={
             if (!embedded && !focused) LearnerNavigation(screen,german) {returnTo="home";screen=it}
@@ -242,7 +243,8 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                 }
             }
         }) {insets->
-        Column(Modifier.padding(insets).widthIn(max=720.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(insets).widthIn(max=720.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=16.dp,vertical=8.dp),
+            verticalArrangement=Arrangement.spacedBy(if (simpleChoice) 4.dp else 8.dp)) {
             if(!embedded && !focused) StudyHeader(german,{openAccount()},showGrammar=screen!="account"&&screen!="downloads")
             if(focused) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 if(!embedded) TextButton(onClick={screen=practiceOrigin}){Text(text("Close practice","Übung schließen"))}
@@ -338,12 +340,13 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                 } else if(loaded.isSuccess) {
                 val exercise=content.session.questions[state.index].exercise
                 PracticeHeading(exercise.prompt,exercise.id)
-                if(exercise !is ExerciseShortAnswer) Text(if(german)exercise.instruction.de else exercise.instruction.en)
+                if(exercise !is ExerciseShortAnswer && !simpleChoice) Text(if(german)exercise.instruction.de else exercise.instruction.en)
                 val feedback=state.feedback
                 if(feedback==null) {
                     if(exercise is ExerciseChoice || exercise is ExerciseWordOrder || exercise is ExerciseGapChoice || exercise is ExerciseMatching) {
                         LowTypingInput(exercise,state.draft,state.order,german,
-                            {commit(state.copy(draft=it))},{commit(state.copy(order=it,draft=if(it.size==(exercise as? ExerciseWordOrder)?.tokens?.size)AnswerWordOrder(it) else null))})
+                            {commit(state.copy(draft=it))},{commit(state.copy(order=it,draft=if(it.size==(exercise as? ExerciseWordOrder)?.tokens?.size)AnswerWordOrder(it) else null))},
+                            compactChoices = pinnedActions)
                     } else {
                         val suggestions=content.suggestions[exercise.id]
                         if(suggestions==null) when(exercise) {
