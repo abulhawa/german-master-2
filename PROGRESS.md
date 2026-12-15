@@ -39,6 +39,10 @@ and showed B1 and B2 only in the Practice picker.
 The connected device currently contains the isolated preview package only.
 Owner signing and the true in-place device test remain pending. Play is held.
 
+The GitHub main integration is source-only. Both Vercel configurations disable
+automatic deployment from main. A future web release requires separate owner
+authorization and a deliberate deployment or re-enablement.
+
 ## German review of the B1/B2 word-order expansion — 15 December 2026
 
 Reviewed the 540 generated questions through their 48 sentence patterns,
