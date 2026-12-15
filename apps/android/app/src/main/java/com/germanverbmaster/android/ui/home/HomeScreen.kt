@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,7 +54,7 @@ import java.time.LocalDate
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
-    onNavigateToHistory: (String) -> Unit,
+    onNavigateToHistory: (String?) -> Unit,
     replacementCard: (@Composable (PracticeMode, String?) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -72,11 +77,22 @@ fun HomeScreenContent(
     onSetMode: (PracticeMode) -> Unit,
     onSetCefrLevel: (String?) -> Unit,
     onRefresh: () -> Unit,
-    onNavigateToHistory: (String) -> Unit,
+    onNavigateToHistory: (String?) -> Unit,
     onSubmitResult: (TaskCard, Boolean, String, String, Int) -> Unit,
     onSpeak: (String) -> Unit,
     replacementCard: (@Composable (PracticeMode, String?) -> Unit)? = null,
 ) {
+    if (replacementCard != null) {
+        Column(Modifier.fillMaxSize()) {
+            PreviewPracticeHeader(state, onSetMode, onSetCefrLevel) { onNavigateToHistory(null) }
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                if (state.isLoading) PracticeSkeleton(Modifier.fillMaxSize())
+                else replacementCard(state.mode, state.cefrLevel)
+            }
+        }
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -133,11 +149,6 @@ fun HomeScreenContent(
             state.isLoading -> {
                 PracticeSkeleton(modifier = Modifier.fillMaxWidth().weight(1f))
             }
-            replacementCard != null -> {
-                Box(Modifier.fillMaxWidth().weight(1f)) {
-                    replacementCard(state.mode, state.cefrLevel)
-                }
-            }
             state.currentTask != null -> {
                 PracticeCard(
                     task = state.currentTask,
@@ -167,6 +178,55 @@ fun HomeScreenContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PreviewPracticeHeader(
+    state: HomeUiState,
+    setMode: (PracticeMode) -> Unit,
+    setLevel: (String?) -> Unit,
+    openHistory: () -> Unit,
+) {
+    val german = LocalConfiguration.current.locales[0].language == "de"
+    fun label(en: String, de: String) = if (german) de else en
+    val modes = mapOf(
+        PracticeMode.ALL to label("All word types", "Alle Wortarten"),
+        PracticeMode.VERBS to label("Verbs", "Verben"),
+        PracticeMode.NOUNS to label("Nouns", "Nomen"),
+        PracticeMode.ADJECTIVES to label("Adjectives", "Adjektive"),
+    )
+    var expanded by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            TextButton(onClick = { expanded = true }) {
+                Text("${state.cefrLevel ?: label("All levels", "Alle Niveaus")} · ${modes.getValue(state.mode)}",
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Icon(Icons.Default.ExpandMore, contentDescription = label("Filters", "Filter"))
+            }
+            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(text = { Text(label("Level", "Niveau"), fontWeight = FontWeight.SemiBold) }, onClick = {}, enabled = false)
+                listOf(null, "B1", "B2", "A1", "A2").forEach { level ->
+                    val available = level != "A1" && level != "A2"
+                    DropdownMenuItem(
+                        text = {
+                            Text(if (available) level ?: label("All levels", "Alle Niveaus")
+                                else "$level · ${label("Unavailable", "Nicht verfügbar")}",
+                                fontWeight = if (state.cefrLevel == level) FontWeight.Bold else FontWeight.Normal)
+                        },
+                        onClick = { setLevel(level); expanded = false },
+                        enabled = available,
+                    )
+                }
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text(label("Word type", "Wortart"), fontWeight = FontWeight.SemiBold) }, onClick = {}, enabled = false)
+                modes.forEach { (mode, name) ->
+                    DropdownMenuItem(text = { Text(name, fontWeight = if (state.mode == mode) FontWeight.Bold else FontWeight.Normal) },
+                        onClick = { setMode(mode); expanded = false })
+                }
+            }
+        }
+        TextButton(onClick = openHistory) { Text(label("History", "Verlauf")) }
     }
 }
 

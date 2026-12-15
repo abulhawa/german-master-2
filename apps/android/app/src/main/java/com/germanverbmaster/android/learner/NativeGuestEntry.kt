@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,6 +20,7 @@ import com.germanverbmaster.android.domain.model.PracticeMode
 import com.germanverbmaster.android.data.local.entity.PracticeHistoryEntity
 import com.germanverbmaster.android.data.repository.PREVIEW_PRACTICE_TASK_TYPE
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.encodeToJsonElement
@@ -227,13 +229,20 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     }
     val pinnedActions = legacyFilter != null
     val simpleChoice = pinnedActions && (exercise is ExerciseChoice || exercise is ExerciseGapChoice && exercise.slots.size == 1)
+    val scrollScope = rememberCoroutineScope()
     Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=if (pinnedActions) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,containerColor=MaterialTheme.colorScheme.background,
         bottomBar={
             if (!embedded && !focused) LearnerNavigation(screen,german) {returnTo="home";screen=it}
             if (pinnedActions && exercise != null) {
                 Surface(tonalElevation = 2.dp) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)) {
                         if (feedback == null) {
+                            if ((exercise is ExerciseChoice || exercise is ExerciseGapChoice) && scroll.canScrollForward) {
+                                TextButton(onClick = { scrollScope.launch { scroll.animateScrollBy(scroll.viewportSize * 0.7f) } },
+                                    modifier = Modifier.align(androidx.compose.ui.Alignment.End)) {
+                                    Text(text("More choices ↓", "Weitere Antworten ↓"))
+                                }
+                            }
                             primary(text("Check answer", "Antwort prüfen"), nativeAnswerReady(exercise, state.draft)) { checkAnswer(exercise) }
                         } else {
                             if (historyFailed) Text(text("Could not save your answer.", "Die Antwort konnte nicht gespeichert werden."))
@@ -243,13 +252,13 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                 }
             }
         }) {insets->
-        Column(Modifier.padding(insets).widthIn(max=720.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=16.dp,vertical=8.dp),
+        Column(Modifier.padding(insets).widthIn(max=720.dp).fillMaxWidth().verticalScroll(scroll)
+            .padding(horizontal=if (pinnedActions) 12.dp else 16.dp,vertical=if (pinnedActions) 2.dp else 8.dp),
             verticalArrangement=Arrangement.spacedBy(if (simpleChoice) 4.dp else 8.dp)) {
             if(!embedded && !focused) StudyHeader(german,{openAccount()},showGrammar=screen!="account"&&screen!="downloads")
-            if(focused) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                if(!embedded) TextButton(onClick={screen=practiceOrigin}){Text(text("Close practice","Übung schließen"))}
-
-                if(!embedded) TextButton(onClick={openAccount()}){Text(text("Account","Konto"))}
+            if(focused && !embedded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                TextButton(onClick={screen=practiceOrigin}){Text(text("Close practice","Übung schließen"))}
+                TextButton(onClick={openAccount()}){Text(text("Account","Konto"))}
             }
             if (embedded && legacyFilter == null) {
                 val all = text("All", "Alle")
@@ -271,7 +280,9 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
             if (focused && pinnedActions) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    GrammarReferenceButton(german, compact = true)
+                    GrammarReferenceButton(german, inHelpMenu = true, showHint = if (exercise != null && feedback == null) {
+                        { if (commit(state.copy(assisted = true))) scrollScope.launch { scroll.scrollTo(0) } }
+                    } else null)
                     if (exercise != null && feedback == null) {
                         TextButton(onClick = { start(advance = true) }) { Text(text("Skip", "Überspringen")) }
                     }
@@ -339,10 +350,20 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                     }
                 } else if(loaded.isSuccess) {
                 val exercise=content.session.questions[state.index].exercise
-                PracticeHeading(exercise.prompt,exercise.id)
-                if(exercise !is ExerciseShortAnswer && !simpleChoice) Text(if(german)exercise.instruction.de else exercise.instruction.en)
                 val feedback=state.feedback
+                if (!pinnedActions || feedback == null || feedback.completedAnswer == null && exercise !is ExerciseWordOrder) {
+                    PracticeHeading(exercise.prompt,exercise.id)
+                    if(exercise !is ExerciseShortAnswer && !simpleChoice && (!pinnedActions || feedback == null)) {
+                        val instruction = if (pinnedActions && exercise is ExerciseWordOrder) {
+                            text("Tap words to add them. Drag to reorder.", "Wörter antippen und durch Ziehen sortieren.")
+                        } else if (german) exercise.instruction.de else exercise.instruction.en
+                        Text(instruction)
+                    }
+                }
                 if(feedback==null) {
+                    if (pinnedActions && state.assisted) {
+                        Text(if (german) exercise.hint.de else exercise.hint.en, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
                     if(exercise is ExerciseChoice || exercise is ExerciseWordOrder || exercise is ExerciseGapChoice || exercise is ExerciseMatching) {
                         LowTypingInput(exercise,state.draft,state.order,german,
                             {commit(state.copy(draft=it))},{commit(state.copy(order=it,draft=if(it.size==(exercise as? ExerciseWordOrder)?.tokens?.size)AnswerWordOrder(it) else null))},
@@ -393,13 +414,15 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                     if (!pinnedActions) {
                         primary(text("Check answer","Antwort prüfen"),nativeAnswerReady(exercise,state.draft)) { checkAnswer(exercise) }
                     }
-                    TextButton(onClick={commit(state.copy(assisted=true))}){Text(text("Hint","Hinweis"))}
-                    if(state.assisted) Text(if(german)exercise.hint.de else exercise.hint.en)
+                    if (!pinnedActions) {
+                        TextButton(onClick={commit(state.copy(assisted=true))}){Text(text("Hint","Hinweis"))}
+                        if(state.assisted) Text(if(german)exercise.hint.de else exercise.hint.en)
+                    }
                 } else {
                     StudyFeedback(feedback.outcome=="correct",true,german,
                         state.draft?.let {foundationAnswerText(it,exercise)},foundationAnswerText(feedback.acceptedAnswer,exercise),
                         if(german)feedback.explanation.de else feedback.explanation.en,false,feedback.completedAnswer,
-                        showContinue = !pinnedActions, next = ::continuePractice)
+                        showContinue = !pinnedActions, compact = pinnedActions, next = ::continuePractice)
                 }
                 }
             }

@@ -111,7 +111,7 @@ internal fun StudyHome(cache: LearnerCache, german: Boolean, busy: Boolean, fres
 @Composable
 internal fun StudyFeedback(correct: Boolean, provisional: Boolean, german: Boolean, answer: String?, accepted: String,
                            explanation: String, busy: Boolean, completedAnswer: CompletedAnswer? = null,
-                           showContinue: Boolean = true, next: () -> Unit) {
+                           showContinue: Boolean = true, compact: Boolean = false, next: () -> Unit) {
     val c = studyCopy(german)
     val tokens = if (com.germanverbmaster.android.foundation.LocalFoundationDark.current) FoundationTokens.dark else FoundationTokens.light
     val tone = if (correct) tokens.success else tokens.attention
@@ -119,7 +119,8 @@ internal fun StudyFeedback(correct: Boolean, provisional: Boolean, german: Boole
     val visibility = remember { BringIntoViewRequester() }
     LaunchedEffect(answer, accepted, correct, provisional) { focus.requestFocus(); visibility.bringIntoView() }
     Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surface, tone, 0.08f)) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(if (compact) 12.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(if(correct) Icons.Outlined.CheckCircle else Icons.Outlined.Info, contentDescription = null, tint = tone)
             Text(c(if (provisional) {
@@ -130,15 +131,18 @@ internal fun StudyFeedback(correct: Boolean, provisional: Boolean, german: Boole
                     .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
             }
             if (!correct) answer?.let { Text("${c(R.string.study_your_answer)}: $it") }
-            if (completedAnswer == null) Text("${c(R.string.study_accepted)}: $accepted")
+            if (completedAnswer == null) Text(
+                if (compact) accepted else "${c(R.string.study_accepted)}: $accepted",
+                fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Normal,
+            )
             else Text(buildAnnotatedString {
-                append("${c(R.string.study_accepted)}: ")
+                if (!compact) append("${c(R.string.study_accepted)}: ")
                 completedAnswer.parts.forEach { part ->
                     if (part.emphasis) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(part.text) }
                     else append(part.text)
                 }
             })
-            Text(explanation)
+            if (explanation.isNotBlank()) Text(explanation)
         }
     }
     if (showContinue) StudyPrimary(c(R.string.study_next), !busy, next)

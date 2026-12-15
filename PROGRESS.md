@@ -1,5 +1,27 @@
 # German Master 2.0 current checkpoint
 
+## Approved compact Practice layout — 15 December 2026
+
+The legacy Android preview shows the selected filters and a History button
+in place of the score cards. A1/A2 are visibly unavailable in the picker.
+History retains its result filters and counts and shows accuracy. Help
+opens Hint or the existing Grammar reference. Hints appear beside the
+question, and longer choice screens show a More choices control. Feedback
+uses the completed, highlighted sentence where supplied and keeps the
+original question when needed for context. Check answer and Continue remain
+above the legacy tabs.
+
+On the OnePlus 5, verified recovery of existing feedback after installing
+the update, History accuracy and incorrect filtering, B1 selection, the
+A1/A2 availability labels, Hint, and returning from Grammar. At 200% font
+scale, tapping More choices exposed the last option with Check answer still
+visible. Restored the device's original font scale. Preview assembly, lint,
+and nine focused tests passed.
+
+Review the installed preview. The reviewed B1/B2 question mix, Account
+verification and A1/A2 content remain as described below. Android Play
+remains on hold.
+
 ## Legacy Practice choices fit on screen — 15 December 2026
 
 The Android handoff preview omits redundant directions on multiple-choice

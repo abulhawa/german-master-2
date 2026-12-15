@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalConfiguration
+import com.germanverbmaster.android.BuildConfig
 import com.germanverbmaster.android.data.local.entity.PracticeHistoryEntity
 import com.germanverbmaster.android.ui.wortschatz.FilterBottomSheet
 import kotlinx.coroutines.launch
@@ -187,6 +189,15 @@ fun AnswerHistoryScreen(
                     onClick = { viewModel.setFilterResult("incorrect") },
                     label = { Text("Falsch (${state.incorrectCount})") }
                 )
+            }
+
+            val totalAnswers = state.correctCount + state.incorrectCount
+            if (BuildConfig.BUILD_TYPE == "learnerPreview" && totalAnswers > 0) {
+                val accuracy = state.correctCount * 100 / totalAnswers
+                val german = LocalConfiguration.current.locales[0].language == "de"
+                Text(if (german) "$accuracy % richtig" else "$accuracy% correct",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
 
             if (state.isLoading) {
