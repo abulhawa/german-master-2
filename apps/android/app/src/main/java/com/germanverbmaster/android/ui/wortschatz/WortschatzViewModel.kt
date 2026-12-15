@@ -1,5 +1,7 @@
 package com.germanverbmaster.android.ui.wortschatz
 
+import com.germanverbmaster.android.BuildConfig
+
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -142,7 +144,23 @@ class WortschatzViewModel @Inject constructor(
 
     init {
         // Initial setup for non-filter-dependent observations
-        triggerSync(force = false)
+        if (BuildConfig.BUILD_TYPE == "learnerPreview") {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val words = context.assets.open("b2-beruf.csv").bufferedReader().useLines { lines ->
+                    val field = Regex("""(?:^|,)(?:"((?:[^"]|"")*)"|([^",]*))""")
+                    lines.drop(1).mapIndexed { index, line ->
+                        val columns = field.findAll(line).map { match ->
+                            match.groups[1]?.value?.replace("\"\"", "\"") ?: match.groupValues[2]
+                        }.toList()
+                        require(columns.size == 6)
+                        WordEntity(id = -(index + 1), lemma = columns[1], pos = columns[5], level = "B2",
+                            english = columns[2], exampleDe = columns[3], exampleEn = columns[4],
+                            collectionsJson = """["b2_beruf"]""")
+                    }.toList()
+                }
+                repo.seedPreviewWords(words)
+            }
+        } else triggerSync(force = false)
         observeMastery()
         observeAutoTranslate()
         observeCurrentWordForAutoTranslate()
@@ -204,6 +222,7 @@ class WortschatzViewModel @Inject constructor(
     }
 
     fun triggerSync(force: Boolean) {
+        if (BuildConfig.BUILD_TYPE == "learnerPreview") return
         viewModelScope.launch {
             val lastSync = prefs.getWortschatzLastSync()
             val now = System.currentTimeMillis()

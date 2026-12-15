@@ -50,7 +50,7 @@ private data class NavItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppNavGraph() {
+fun AppNavGraph(practiceContent: (@Composable () -> Unit)? = null) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -111,7 +111,10 @@ fun AppNavGraph() {
             startDestination = Screen.Wortschatz.route,
             modifier = androidx.compose.ui.Modifier.padding(innerPadding)
         ) {
-            composable(Screen.Home.route)        { HomeScreen(onNavigateToHistory = { res -> navController.navigate(Screen.History.createRoute(res)) }) }
+            composable(Screen.Home.route) {
+                if (practiceContent != null) practiceContent()
+                else HomeScreen(onNavigateToHistory = { res -> navController.navigate(Screen.History.createRoute(res)) })
+            }
             composable(Screen.B2Practice.route)  { B2PracticeScreen(onNavigateToHistory = { res -> navController.navigate(Screen.History.createRoute(res)) }) }
             composable(Screen.Wortschatz.route)  { 
                 WortschatzScreen(

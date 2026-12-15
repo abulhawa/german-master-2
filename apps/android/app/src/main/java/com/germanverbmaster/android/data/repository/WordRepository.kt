@@ -20,6 +20,10 @@ class WordRepository @Inject constructor(
 
     fun observeAll(collection: String? = null): Flow<List<WordEntity>> = dao.observeAll(collection)
 
+    suspend fun seedPreviewWords(words: List<WordEntity>) {
+        if (dao.count() == 0) dao.upsertAll(words)
+    }
+
     fun observeByLevels(levels: List<String>, collection: String? = null): Flow<List<WordEntity>> = 
         dao.observeByLevels(levels, collection)
 

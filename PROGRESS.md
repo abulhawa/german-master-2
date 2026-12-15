@@ -1,5 +1,22 @@
 # German Master 2.0 current checkpoint
 
+## Legacy Android preview handoff — 15 December 2026
+
+Preserve the legacy Android layout, tabs, buttons, navigation and existing
+non-typing activities, including flashcards. Preserve B2 and Account. Within
+the existing practice flow, replace only exercises that require typed answers
+with the GM2 non-typing interactions, including choice, drag-and-drop and
+reordering as appropriate. Keep the existing non-typing activities in Practice.
+
+The legacy launcher, account and vocabulary changes on this handoff branch are
+work in progress. The legacy data provider still points to a disabled loopback
+endpoint. No build or device acceptance was performed for this snapshot.
+On the mini PC, confirm ADB sees the OnePlus 5, inspect the pending wiring and
+compare legacy Practice routes against the original app. Complete the mapping
+and wiring before assembling the separate learnerPreview package. Verify legacy
+tabs, flashcards, B2, Account and the keyboard-free replacement questions on
+the phone. Keep Play publication on hold.
+
 ## OnePlus 5 development device — 15 December 2026
 
 USB ADB commands succeeded on the OnePlus 5 (Android 15, API 35).

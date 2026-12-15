@@ -101,19 +101,22 @@ object DatabaseModule {
         @ApplicationContext context: Context,
         prefs: AppPreferences,
     ): AppDatabase {
-        val db = Room.databaseBuilder(
+        val builder = Room.databaseBuilder(
                 context,
                 AppDatabase::class.java,
                 "german_verb_master.db"
             )
             .addMigrations(MIGRATION_11_14, MIGRATION_14_15, MIGRATION_15_17)
-            .fallbackToDestructiveMigration(true)
-            .build()
+        // Never erase an existing preview database to make the legacy UI open.
+        if (com.germanverbmaster.android.BuildConfig.BUILD_TYPE != "learnerPreview") {
+            builder.fallbackToDestructiveMigration(true)
+        }
+        val db = builder.build()
             
         // One-time clear of last sync time to force a full re-download of normalized records
         // after the migration wiped the table.
-        kotlinx.coroutines.MainScope().launch {
-            prefs.clearHistoryLastSync()
+        if (com.germanverbmaster.android.BuildConfig.BUILD_TYPE != "learnerPreview") {
+            kotlinx.coroutines.MainScope().launch { prefs.clearHistoryLastSync() }
         }
         
         return db
