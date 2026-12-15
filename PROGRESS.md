@@ -1,5 +1,24 @@
 # German Master 2.0 current checkpoint
 
+## 30-question keyboard-free simulation — 15 December 2026
+
+The Android Compose simulator passed 30 questions from the bundled general
+pool: all 11 word-order items, 10 multiple-choice items and nine gap-choice
+items, including a two-gap question. For word order, the test tapped a
+deliberately wrong sequence, verified rejection, dragged a chip into
+position and verified the corrected answer. Multiple choice checked both
+wrong and corrected options. The simulator covers the shared controls and
+offline grader. Earlier OnePlus drag evidence used the separate debug
+fixture.
+
+Word order currently covers B1 subordinate clauses only. The prompt repeats
+the scrambled words already displayed as chips. One rubric accepts
+“weil ich heute im Büro arbeite” but omits the plausible alternate
+“weil ich im Büro heute arbeite”. Review equivalent orders with the
+shared content contract before expanding the pool. The 30-question
+simulation and seven related input and grading tests passed. No preview
+application behavior or published questions changed in this audit.
+
 ## Approved compact Practice layout — 15 December 2026
 
 The legacy Android preview shows the selected filters and a History button
