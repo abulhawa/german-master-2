@@ -1,5 +1,34 @@
 # German Master 2.0 current checkpoint
 
+## BMAX offline legacy Android preview — 15 December 2026
+
+The handoff now builds and runs as the separate `learnerPreview` package.
+Wortschatz, B2 Prüfung, Practice and Account use the legacy navigation.
+The original Practice filters and history remain in place. The Practice card
+uses the reviewed GM2 keyboard-free question sets. Local answers use the
+saved attempt ID when written to history so reopening feedback cannot add
+the same answer twice. The preview loads approved legacy vocabulary from the
+repository and no longer constructs a dummy loopback Supabase client.
+
+On the USB-connected OnePlus 5 (Android 15), verified a populated vocabulary
+flashcard and its reveal, a B2 flashcard reveal, Account opening offline,
+keyboard-free answer submission, feedback surviving tab navigation and an
+in-place preview update, one history entry and counter increment after
+reopening feedback, and Continue opening a new question. Only the preview
+package was installed. `assembleLearnerPreview`, `lintLearnerPreview` and 21
+focused debug unit tests passed. The tests cover choice, gaps, matching,
+word-order drag and the affected legacy content/data helpers. Matching has
+fixture coverage only and is absent from the bundled general question pool.
+
+This is an offline device-review build. Legacy account sign-in and sync are
+unverified. The BMAX build has no auth configuration and the preview history
+stays local. The reviewed replacement question pool covers B1/B2, so the
+preserved A1/A2 Practice filters report no questions. Existing vocabulary
+databases are kept. Next, review the installed preview and verify Account
+with approved test auth configuration. Full Practice parity also needs a
+reviewed A1/A2 source mapped to keyboard-free interactions.
+Android Play remains on hold.
+
 ## Legacy Android preview handoff — 15 December 2026
 
 Preserve the legacy Android layout, tabs, buttons, navigation and existing

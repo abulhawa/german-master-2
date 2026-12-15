@@ -31,17 +31,17 @@ data class RemoteLexeme(
 )
 
 class SupabaseLexemeApi @Inject constructor(
-    private val client: SupabaseClient,
+    private val legacyClient: dagger.Lazy<SupabaseClient>,
 ) {
     /** Full fetch on first launch — paginates through all rows in batches of 500 */
     suspend fun fetchAll(): List<RemoteLexeme> {
         val pageSize = 500
         val all = mutableListOf<RemoteLexeme>()
         var from = 0
-        Log.d("SupabaseLexemeApi", "Fetching all lexemes... URL: ${client.supabaseUrl}")
+        Log.d("SupabaseLexemeApi", "Fetching all lexemes")
         try {
             while (true) {
-                val page = client.postgrest["lexemes"]
+                val page = legacyClient.get().postgrest["lexemes"]
                     .select {
                         range(from.toLong(), (from + pageSize - 1).toLong())
                         order("id", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
@@ -69,7 +69,7 @@ class SupabaseLexemeApi @Inject constructor(
         val all = mutableListOf<RemoteLexeme>()
         var from = 0
         while (true) {
-            val page = client.postgrest["lexemes"]
+            val page = legacyClient.get().postgrest["lexemes"]
                 .select {
                     filter { gt("updated_at", since) }
                     range(from.toLong(), (from + pageSize - 1).toLong())

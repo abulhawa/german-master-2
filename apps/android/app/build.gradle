@@ -146,7 +146,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 // Install the isolated fixture beside the release app without replacing its signing/data.
 android.sourceSets.learnerPreview.kotlin.srcDir("src/debug/java")
 android.sourceSets.learnerPreview.res.srcDir("src/debug/res")
-android.sourceSets.learnerPreview.assets.srcDir("../../web/data/wortschatz")
+android.sourceSets.learnerPreview.assets.srcDir("../../web/data/pos")
 configurations.learnerPreviewImplementation.extendsFrom(configurations.debugImplementation)
 
 play {

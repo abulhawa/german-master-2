@@ -16,10 +16,15 @@ import javax.inject.Singleton
 /** Existing production sign-in and encrypted session, presented by the original Account screen. */
 @Singleton
 class LegacyShellAuth @Inject constructor(@ApplicationContext private val context: Context) {
-    val client by lazy { createLearnerAuthClient(context, BuildConfig.V2_AUTH_PROJECT, BuildConfig.V2_AUTH_PUBLISHABLE_KEY) }
+    val isConfigured = BuildConfig.V2_AUTH_PROJECT.isNotBlank() && BuildConfig.V2_AUTH_PUBLISHABLE_KEY.isNotBlank()
+    val client by lazy {
+        if (isConfigured) createLearnerAuthClient(context, BuildConfig.V2_AUTH_PROJECT, BuildConfig.V2_AUTH_PUBLISHABLE_KEY)
+        else null
+    }
     private val oauth by lazy { createLearnerAuthClient(context, BuildConfig.V2_AUTH_PROJECT, BuildConfig.V2_AUTH_PUBLISHABLE_KEY, oauthOnly = true) }
 
     suspend fun signIn(activity: Context) {
+        val client = checkNotNull(client) { "Sign-in is unavailable in this preview." }
         client.auth.awaitInitialization()
         val url = oauth.auth.getOAuthUrl(Google, learnerOAuthRedirect(context.packageName))
         activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -29,6 +34,7 @@ class LegacyShellAuth @Inject constructor(@ApplicationContext private val contex
     suspend fun handleCallback(intent: Intent) {
         val uri = intent.data ?: return
         if (!isLearnerOAuthCallback(uri, context.packageName)) return
+        val client = checkNotNull(client)
         client.auth.awaitInitialization()
         val session = oauth.auth.exchangeCodeForSession(learnerOAuthCode(uri, context.packageName), saveSession = false)
         client.auth.importSession(session)

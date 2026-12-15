@@ -94,7 +94,8 @@ fun AuthScreen(
 
                 else -> {
                     Text(
-                        text = "Sign in to sync your progress across devices.",
+                        text = if (viewModel.signInAvailable) "Sign in to your account."
+                            else "Sign-in is unavailable in this preview.",
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center
                     )
@@ -114,7 +115,7 @@ fun AuthScreen(
                         else -> {}
                     }
 
-                    Button(
+                    if (viewModel.signInAvailable) Button(
                         onClick = { viewModel.signInWithGoogle(context) },
                         enabled = uiState !is AuthState.Loading,
                         modifier = Modifier.fillMaxWidth()

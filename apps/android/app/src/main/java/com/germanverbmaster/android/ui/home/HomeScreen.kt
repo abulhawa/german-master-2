@@ -50,6 +50,7 @@ import java.time.LocalDate
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     onNavigateToHistory: (String) -> Unit,
+    replacementCard: (@Composable (PracticeMode, String?) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -60,7 +61,8 @@ fun HomeScreen(
         onRefresh = viewModel::refresh,
         onNavigateToHistory = onNavigateToHistory,
         onSubmitResult = viewModel::submitResult,
-        onSpeak = viewModel::speak
+        onSpeak = viewModel::speak,
+        replacementCard = replacementCard,
     )
 }
 
@@ -73,6 +75,7 @@ fun HomeScreenContent(
     onNavigateToHistory: (String) -> Unit,
     onSubmitResult: (TaskCard, Boolean, String, String, Int) -> Unit,
     onSpeak: (String) -> Unit,
+    replacementCard: (@Composable (PracticeMode, String?) -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -129,6 +132,11 @@ fun HomeScreenContent(
         when {
             state.isLoading -> {
                 PracticeSkeleton(modifier = Modifier.fillMaxWidth().weight(1f))
+            }
+            replacementCard != null -> {
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    replacementCard(state.mode, state.cefrLevel)
+                }
             }
             state.currentTask != null -> {
                 PracticeCard(

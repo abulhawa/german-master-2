@@ -11,6 +11,8 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal const val PREVIEW_PRACTICE_TASK_TYPE = "gm2_practice"
+
 @Singleton
 class PracticeRepository @Inject constructor(
     private val dao: PracticeHistoryDao,
@@ -20,6 +22,11 @@ class PracticeRepository @Inject constructor(
 
     suspend fun record(entry: PracticeHistoryEntity): Long =
         dao.insert(entry)
+
+    suspend fun recordPreviewAnswer(entry: PracticeHistoryEntity) {
+        require(entry.userId == null && entry.taskType == PREVIEW_PRACTICE_TASK_TYPE)
+        dao.insertIgnore(listOf(entry))
+    }
 
     suspend fun accuracyToday(): Pair<Float, Int> {
         val since = Instant.now().minusSeconds(86400).toString()

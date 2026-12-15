@@ -3,6 +3,8 @@ package com.germanverbmaster.android.data.repository
 import android.content.Context
 import android.util.Log
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -13,16 +15,17 @@ class AuthRepository @Inject constructor(
     private val client get() = shellAuth.client
     /** Get the current user ID if logged in */
     val currentUserId: String?
-        get() = client.auth.currentSessionOrNull()?.user?.id
+        get() = client?.auth?.currentSessionOrNull()?.user?.id
 
     val currentUserEmail: String?
-        get() = client.auth.currentSessionOrNull()?.user?.email
+        get() = client?.auth?.currentSessionOrNull()?.user?.email
 
-    val sessionStatus = client.auth.sessionStatus
+    val sessionStatus = client?.auth?.sessionStatus ?: MutableStateFlow<SessionStatus>(SessionStatus.NotAuthenticated())
+    val signInAvailable = shellAuth.isConfigured
 
     suspend fun signOut() {
         try {
-            client.auth.signOut()
+            client?.auth?.signOut()
         } catch (e: Exception) {
             Log.e("AuthRepository", "Error signing out", e)
         }

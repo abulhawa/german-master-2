@@ -35,7 +35,7 @@ data class RemoteWord(
 )
 
 class SupabaseWordsApi @Inject constructor(
-    private val client: SupabaseClient,
+    private val legacyClient: dagger.Lazy<SupabaseClient>,
 ) {
     private companion object {
         const val TAG = "SupabaseWordsApi"
@@ -45,7 +45,7 @@ class SupabaseWordsApi @Inject constructor(
 
     suspend fun fetchDatasetVersionHeader(): String? {
         return try {
-            val response = client.postgrest["words"].select(columns = Columns.list("id")) {
+            val response = legacyClient.get().postgrest["words"].select(columns = Columns.list("id")) {
                 head = true
                 filter { filterNot("english", FilterOperator.IS, null) }
                 limit(1)
@@ -62,7 +62,7 @@ class SupabaseWordsApi @Inject constructor(
     /** Fast-path fetch for first launch so B2 Beruf drill can render early. */
     suspend fun fetchBootstrapB2Beruf(limit: Long = DEFAULT_BOOTSTRAP_LIMIT): List<RemoteWord> {
         return try {
-            client.postgrest["words"]
+            legacyClient.get().postgrest["words"]
                 .select {
                     filter {
                         filterNot("english", FilterOperator.IS, null)
@@ -83,10 +83,10 @@ class SupabaseWordsApi @Inject constructor(
         val pageSize = 500
         val all = mutableListOf<RemoteWord>()
         var from = 0
-        Log.d(TAG, "Fetching all words... URL: ${client.supabaseUrl}")
+        Log.d(TAG, "Fetching all words")
         try {
             while (true) {
-                val page = client.postgrest["words"]
+                val page = legacyClient.get().postgrest["words"]
                     .select {
                         filter { filterNot("english", FilterOperator.IS, null) }
                         range(from.toLong(), (from + pageSize - 1).toLong())
@@ -115,7 +115,7 @@ class SupabaseWordsApi @Inject constructor(
         val all = mutableListOf<RemoteWord>()
         var from = 0
         while (true) {
-            val page = client.postgrest["words"]
+            val page = legacyClient.get().postgrest["words"]
                 .select {
                     filter {
                         filterNot("english", FilterOperator.IS, null)

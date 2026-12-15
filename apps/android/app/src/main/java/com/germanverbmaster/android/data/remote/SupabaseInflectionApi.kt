@@ -20,7 +20,7 @@ data class RemoteInflection(
 )
 
 class SupabaseInflectionApi @Inject constructor(
-    private val client: SupabaseClient,
+    private val legacyClient: dagger.Lazy<SupabaseClient>,
 ) {
     /** Full fetch — paginates through all rows in batches of 1000 */
     suspend fun fetchAll(): List<RemoteInflection> {
@@ -30,7 +30,7 @@ class SupabaseInflectionApi @Inject constructor(
         Log.d("SupabaseInflectionApi", "Fetching all inflections...")
         try {
             while (true) {
-                val page = client.postgrest["inflections"]
+                val page = legacyClient.get().postgrest["inflections"]
                     .select {
                         range(from.toLong(), (from + (pageSize - 1)).toLong())
                         order("id", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
@@ -58,7 +58,7 @@ class SupabaseInflectionApi @Inject constructor(
         val all = mutableListOf<RemoteInflection>()
         var from = 0
         while (true) {
-            val page = client.postgrest["inflections"]
+            val page = legacyClient.get().postgrest["inflections"]
                 .select {
                     filter { gt("updated_at", since) }
                     range(from.toLong(), (from + (pageSize - 1)).toLong())

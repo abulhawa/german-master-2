@@ -15,6 +15,10 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.germanverbmaster.android.foundation.*
 import com.germanverbmaster.android.foundation.contract.*
+import com.germanverbmaster.android.domain.model.PracticeMode
+import com.germanverbmaster.android.data.local.entity.PracticeHistoryEntity
+import com.germanverbmaster.android.data.repository.PREVIEW_PRACTICE_TASK_TYPE
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.encodeToJsonElement
@@ -28,6 +32,22 @@ data class GuestStarterContent(val session:Session,val suggestions:Map<String,Ma
 data class NativeGuestPack(val level:String,val learningContext:String,val topicId:String,val title:LocalizedText,val session:Session,val rubrics:List<OfflineRubric>,val suggestions:Map<String,Map<String,List<String>>>)
 @Serializable
 data class NativeGuestBundle(val packs:List<NativeGuestPack>)
+
+private fun matchesLegacyMode(pack: NativeGuestPack, mode: PracticeMode): Boolean = when (mode) {
+    PracticeMode.ALL -> true
+    PracticeMode.NOUNS -> pack.topicId in setOf(
+        "50000000-0000-4000-8000-000000000600",
+        "91000000-0000-4000-8000-000000000600",
+        "92000000-0000-4000-8000-000000000600",
+    )
+    PracticeMode.VERBS -> pack.topicId in setOf(
+        "50000000-0000-4000-8000-000000000602",
+        "50000000-0000-4000-8000-000000000604",
+        "91000000-0000-4000-8000-000000000601",
+        "92000000-0000-4000-8000-000000000601",
+    )
+    PracticeMode.ADJECTIVES -> pack.topicId == "91000000-0000-4000-8000-000000000602"
+}
 
 /** One saved round is bounded; the eligible published library may be much larger. */
 internal fun selectNativeGuestQuestions(eligible:List<Question>,review:List<Question>?=null):List<Question> {
@@ -69,7 +89,10 @@ class NativeGuestStore(private val path:File) {
 internal fun nativeGuestAnsweredAt(now:Instant=Instant.now()):String = now.truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString()
 
 @Composable
-fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)->Unit,continueSaved:(()->Unit)?=null, embedded:Boolean=false) {
+fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)->Unit,continueSaved:(()->Unit)?=null, embedded:Boolean=false,
+    legacyFilter: Pair<PracticeMode, String?>? = null,
+    recordPreviewAnswer: (suspend (PracticeHistoryEntity) -> Unit)? = null,
+) {
     val context=LocalContext.current
     val legacyContent=remember {ContractReader.json.decodeFromString<GuestStarterContent>(context.assets.open("starter.json").bufferedReader().use {it.readText()})}
     val store=remember(path){NativeGuestStore(path)}
@@ -82,7 +105,13 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
     var filterType by rememberSaveable {mutableStateOf("")}
     var filterChanged by remember {mutableStateOf(false)}
     val bundle=remember {ContractReader.json.decodeFromString<NativeGuestBundle>(context.assets.open("practice.json").bufferedReader().use{it.readText()})}
-    val packs=bundle.packs.filter {(if (embedded) filterLevel.isEmpty() || it.level == filterLevel else it.level == level) && it.learningContext == learningContext}
+    val packs = bundle.packs.filter { pack ->
+        pack.learningContext == learningContext && if (legacyFilter != null) {
+            (legacyFilter.second == null || pack.level == legacyFilter.second) && matchesLegacyMode(pack, legacyFilter.first)
+        } else if (embedded) {
+            filterLevel.isEmpty() || pack.level == filterLevel
+        } else pack.level == level
+    }
     var state by remember(store){mutableStateOf(loaded.getOrDefault(NativeGuestState()))}
     var failed by remember {mutableStateOf(false)}
     var screen by rememberSaveable {mutableStateOf(if(state.saveRequested&&state.started)"practice" else "home")}
@@ -154,7 +183,7 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
 
                 if(!embedded) TextButton(onClick={openAccount()}){Text(text("Account","Konto"))}
             }
-            if (embedded) {
+            if (embedded && legacyFilter == null) {
                 val all = text("All", "Alle")
                 PracticeFilter(text("Level", "Niveau"), filterLevel, listOf("" to all, "B1" to "B1", "B2" to "B2")) {
                     filterLevel = it; filterType = ""; selectedTopic = null; filterChanged = true
@@ -177,6 +206,10 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
             }
             when(screen) {
                 "home" -> {
+                    if (legacyFilter != null) {
+                        Text(text("No questions available for this filter.", "Keine Aufgaben für diesen Filter verfügbar."))
+                        return@Column
+                    }
                     StudyPageTitle(text("Your German practice","Deine Deutschübungen"))
                     section {
                         StudyEyebrow(level+text(" · "," · ")+if(learningContext=="work")text("German for work","Deutsch im Beruf")else text("General German","Allgemeines Deutsch"))
@@ -288,11 +321,46 @@ fun NativeGuestEntry(path:File,german:Boolean,language:()->Unit,account:(String)
                     TextButton(onClick={commit(state.copy(assisted=true))}){Text(text("Hint","Hinweis"))}
                     if(state.assisted) Text(if(german)exercise.hint.de else exercise.hint.en)
                 } else {
+                    val attempt = state.attempts.lastOrNull()
+                    var recorded by remember(attempt?.attemptId) { mutableStateOf(recordPreviewAnswer == null || attempt == null) }
+                    var historyFailed by remember(attempt?.attemptId) { mutableStateOf(false) }
+                    var retryHistory by remember(attempt?.attemptId) { mutableIntStateOf(0) }
+                    if (recordPreviewAnswer != null && attempt != null) {
+                        LaunchedEffect(attempt.attemptId, retryHistory) {
+                            historyFailed = false
+                            try {
+                                recordPreviewAnswer(PracticeHistoryEntity(
+                                    taskId = exercise.id,
+                                    lexemeId = exercise.targetId,
+                                    lemma = exercise.prompt,
+                                    pos = "",
+                                    taskType = PREVIEW_PRACTICE_TASK_TYPE,
+                                    result = if (feedback.outcome == "correct") "correct" else "incorrect",
+                                    submittedAnswer = foundationAnswerText(attempt.answer, exercise),
+                                    correctAnswer = foundationAnswerText(feedback.acceptedAnswer, exercise),
+                                    responseMs = 0,
+                                    cefrLevel = legacyFilter?.second,
+                                    hintsUsed = attempt.assistance.isNotEmpty(),
+                                    submittedAt = attempt.answeredAt,
+                                    remoteId = attempt.attemptId,
+                                ))
+                                recorded = true
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                historyFailed = true
+                            }
+                        }
+                    }
                     StudyFeedback(feedback.outcome=="correct",true,german,
                         state.draft?.let {foundationAnswerText(it,exercise)},foundationAnswerText(feedback.acceptedAnswer,exercise),
                         if(german)feedback.explanation.de else feedback.explanation.en,false,feedback.completedAnswer) {
-                        if(embedded) start(advance = true) else commit(state.copy(index=state.index+1,draft=null,order=emptyList(),feedback=null,assisted=false))
+                        if (historyFailed) retryHistory++
+                        else if (recorded) {
+                            if(embedded) start(advance = true) else commit(state.copy(index=state.index+1,draft=null,order=emptyList(),feedback=null,assisted=false))
+                        }
                     }
+                    if (historyFailed) Text(text("Could not save your answer. Continue to retry.", "Die Antwort konnte nicht gespeichert werden. Mit Weiter erneut versuchen."))
                 }
                 }
             }

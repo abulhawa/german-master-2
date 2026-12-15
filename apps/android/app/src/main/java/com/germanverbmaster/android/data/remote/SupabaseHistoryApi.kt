@@ -65,7 +65,7 @@ internal fun serializeRemoteHistory(entries: List<RemoteHistory>): JsonArray =
     remoteHistoryJson.encodeToJsonElement(entries).jsonArray
 
 class SupabaseHistoryApi @Inject constructor(
-    private val client: SupabaseClient,
+    private val legacyClient: dagger.Lazy<SupabaseClient>,
 ) {
     private companion object {
         const val TAG = "SupabaseHistoryApi"
@@ -80,7 +80,7 @@ class SupabaseHistoryApi @Inject constructor(
             Log.d(TAG, "Outgoing practice_history columns=$columns")
         }
         try {
-            client.postgrest["practice_history"].upsert(payload)
+            legacyClient.get().postgrest["practice_history"].upsert(payload)
         } catch (e: Exception) {
             Log.e(TAG, "Error upserting history", e)
             throw e
@@ -94,7 +94,7 @@ class SupabaseHistoryApi @Inject constructor(
         Log.d(TAG, "Fetching history since $since for user $userId from practice_history")
         try {
             while (true) {
-                val page = client.postgrest["practice_history"]
+                val page = legacyClient.get().postgrest["practice_history"]
                     .select(columns = PRACTICE_HISTORY_SELECT_COLUMNS) {
                         filter { 
                             eq("user_id", userId)

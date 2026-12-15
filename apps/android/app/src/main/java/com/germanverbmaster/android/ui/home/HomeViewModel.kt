@@ -2,7 +2,10 @@ package com.germanverbmaster.android.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.germanverbmaster.android.BuildConfig
 import com.germanverbmaster.android.data.local.AppPreferences
+import com.germanverbmaster.android.data.repository.PREVIEW_PRACTICE_TASK_TYPE
+import com.germanverbmaster.android.data.repository.PracticeRepository
 import com.germanverbmaster.android.domain.model.PracticeMode
 import com.germanverbmaster.android.domain.model.PracticeResult
 import com.germanverbmaster.android.domain.model.SessionStats
@@ -38,7 +41,8 @@ class HomeViewModel @Inject constructor(
     private val syncData: SyncDataUseCase,
     private val syncHistory: com.germanverbmaster.android.domain.usecase.SyncHistoryUseCase,
     private val tts: TextToSpeechHelper,
-    private val prefs: AppPreferences
+    private val prefs: AppPreferences,
+    practiceRepository: PracticeRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeUiState())
@@ -46,6 +50,16 @@ class HomeViewModel @Inject constructor(
 
     init {
         syncAndLoad()
+        if (BuildConfig.BUILD_TYPE == "learnerPreview") {
+            viewModelScope.launch {
+                practiceRepository.observeTaskTypeStats().collect { rows ->
+                    val counts = rows.firstOrNull { it.taskType == PREVIEW_PRACTICE_TASK_TYPE }
+                    val correct = counts?.correctCount ?: 0
+                    val incorrect = (counts?.totalCount ?: 0) - correct
+                    _state.update { it.copy(stats = SessionStats(correct = correct, incorrect = incorrect)) }
+                }
+            }
+        }
     }
 
     fun speak(text: String) {
@@ -67,6 +81,7 @@ class HomeViewModel @Inject constructor(
         _state.update { it.copy(isLoading = false) }
 
         // 2. Run sync in the background
+        if (BuildConfig.BUILD_TYPE == "learnerPreview") return@launch
         _state.update { it.copy(isSyncing = true) }
         try {
             syncData()

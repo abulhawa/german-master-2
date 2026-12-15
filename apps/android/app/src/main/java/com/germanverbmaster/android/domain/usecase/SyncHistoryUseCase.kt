@@ -25,6 +25,7 @@ class SyncHistoryUseCase @Inject constructor(
     }
 
     suspend operator fun invoke() {
+        if (BuildConfig.BUILD_TYPE == "learnerPreview") return
         val userId = authRepository.currentUserId
         if (userId == null) {
             Log.d("SyncHistoryUseCase", "No user logged in, skipping history sync")

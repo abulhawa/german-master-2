@@ -33,6 +33,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.germanverbmaster.android.R
+import com.germanverbmaster.android.domain.model.PracticeMode
 import com.germanverbmaster.android.ui.analytics.AnalyticsScreen
 import com.germanverbmaster.android.ui.auth.AuthScreen
 import com.germanverbmaster.android.ui.b2practice.B2PracticeScreen
@@ -50,7 +51,7 @@ private data class NavItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppNavGraph(practiceContent: (@Composable () -> Unit)? = null) {
+fun AppNavGraph(practiceContent: (@Composable (PracticeMode, String?) -> Unit)? = null) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -112,8 +113,10 @@ fun AppNavGraph(practiceContent: (@Composable () -> Unit)? = null) {
             modifier = androidx.compose.ui.Modifier.padding(innerPadding)
         ) {
             composable(Screen.Home.route) {
-                if (practiceContent != null) practiceContent()
-                else HomeScreen(onNavigateToHistory = { res -> navController.navigate(Screen.History.createRoute(res)) })
+                HomeScreen(
+                    onNavigateToHistory = { res -> navController.navigate(Screen.History.createRoute(res)) },
+                    replacementCard = practiceContent,
+                )
             }
             composable(Screen.B2Practice.route)  { B2PracticeScreen(onNavigateToHistory = { res -> navController.navigate(Screen.History.createRoute(res)) }) }
             composable(Screen.Wortschatz.route)  { 

@@ -11,6 +11,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.germanverbmaster.android.data.local.AppPreferences
+import com.germanverbmaster.android.data.local.PreviewVocabulary
 import com.germanverbmaster.android.data.local.entity.WordEntity
 import com.germanverbmaster.android.data.remote.worker.SyncWorker
 import com.germanverbmaster.android.data.repository.PracticeRepository
@@ -146,19 +147,7 @@ class WortschatzViewModel @Inject constructor(
         // Initial setup for non-filter-dependent observations
         if (BuildConfig.BUILD_TYPE == "learnerPreview") {
             viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val words = context.assets.open("b2-beruf.csv").bufferedReader().useLines { lines ->
-                    val field = Regex("""(?:^|,)(?:"((?:[^"]|"")*)"|([^",]*))""")
-                    lines.drop(1).mapIndexed { index, line ->
-                        val columns = field.findAll(line).map { match ->
-                            match.groups[1]?.value?.replace("\"\"", "\"") ?: match.groupValues[2]
-                        }.toList()
-                        require(columns.size == 6)
-                        WordEntity(id = -(index + 1), lemma = columns[1], pos = columns[5], level = "B2",
-                            english = columns[2], exampleDe = columns[3], exampleEn = columns[4],
-                            collectionsJson = """["b2_beruf"]""")
-                    }.toList()
-                }
-                repo.seedPreviewWords(words)
+                repo.seedPreviewWords(PreviewVocabulary.read(context.assets))
             }
         } else triggerSync(force = false)
         observeMastery()

@@ -29,7 +29,7 @@ data class RemoteTaskSpec(
 )
 
 class SupabaseTaskApi @Inject constructor(
-    private val client: SupabaseClient,
+    private val legacyClient: dagger.Lazy<SupabaseClient>,
 ) {
     suspend fun fetchAll(): List<RemoteTaskSpec> {
         val pageSize = 200
@@ -38,7 +38,7 @@ class SupabaseTaskApi @Inject constructor(
         Log.d("SupabaseTaskApi", "Fetching all task_specs...")
         try {
             while (true) {
-                val page = client.postgrest["task_specs"]
+                val page = legacyClient.get().postgrest["task_specs"]
                     .select {
                         range(from.toLong(), (from + pageSize - 1).toLong())
                         order("id", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
@@ -61,7 +61,7 @@ class SupabaseTaskApi @Inject constructor(
         val all = mutableListOf<RemoteTaskSpec>()
         var from = 0
         while (true) {
-            val page = client.postgrest["task_specs"]
+            val page = legacyClient.get().postgrest["task_specs"]
                 .select {
                     filter { gt("updated_at", since) }
                     range(from.toLong(), (from + pageSize - 1).toLong())
