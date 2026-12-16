@@ -128,9 +128,15 @@ jobs:
           bash gradlew :app:bundleRelease --no-daemon --max-workers=4
           test -s app/build/outputs/bundle/release/app-release.aab
 
-      - name: Full native lint and learner-preview build
+      - name: Assemble learner preview APK
         if: github.event_name == 'workflow_dispatch'
-        run: bash gradlew :app:assembleLearnerPreview :app:lintDebug :app:lintLearnerPreview --no-daemon --continue --max-workers=4 --build-cache
+        run: |
+          df -h .
+          bash gradlew :app:assembleLearnerPreview --no-daemon --max-workers=2 --build-cache --stacktrace
+          test -s app/build/outputs/apk/learnerPreview/app-learnerPreview.apk
+      - name: Full native lint
+        if: github.event_name == 'workflow_dispatch'
+        run: bash gradlew :app:lintDebug :app:lintLearnerPreview --no-daemon --continue --max-workers=3 --build-cache --stacktrace
       - name: Report GitHub Actions cache usage (read-only)
         if: ${{ always() && !cancelled() }}
         env:
