@@ -1,3 +1,4 @@
+import { LegalLinks, PrivacyPolicyLink } from './legal-links';
 import { PracticeModeButton, WordOrderMode } from './practice-mode';
 import { PracticePrompt } from './practice-prompt';
 import { useLearnerRoute, navigateLearner } from './navigation';
@@ -743,9 +744,11 @@ export function GuestStarterJourney({
           <FoundationButton className="gm-secondary" onClick={() => onAuth("register")}>{c.create}</FoundationButton>
           <FoundationButton className="gm-secondary" onClick={() => setView(active ? "practice" : "home")}>{c.backPractice}</FoundationButton>
           {hasSavedAccount && onResumeSaved && <FoundationButton className="gm-secondary" onClick={onResumeSaved}>{c.resumeAccount}</FoundationButton>}
+          {view === 'account' && <PrivacyPolicyLink locale={state.locale} settings/>}
           {view === 'account' && <a className="gm-button gm-settings-row gm-secondary" href="/delete-account" target="_blank" rel="noopener noreferrer">{state.locale==='de'?'Kontolöschung anfordern':'Request account deletion'}</a>}
         </PracticeCard>
       </>}
+      {view === 'home' && <LegalLinks locale={state.locale}/>}
     </div>
   </main>;
 

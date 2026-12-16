@@ -119,6 +119,8 @@ describe('Home screen handoff', () => {
     const api = apiFixture();
     render(<LearnerJourney api={api} />);
     await waitFor(() => expect(screen.getByRole('button', {name:'Start short practice'})).toBeEnabled());
+    expect(screen.getByRole('link',{name:'Privacy policy'})).toHaveAttribute('href','/privacy');
+    expect(screen.getByRole('link',{name:'Account deletion'})).toHaveAttribute('href','/delete-account');
     expect(screen.queryByText('Sync saved work and sign out')).toBeNull();
     expect(screen.queryByLabelText('Theme')).toBeNull();
     fireEvent.click(screen.getByRole('button', {name:'Start short practice'}));
@@ -129,6 +131,7 @@ describe('Home screen handoff', () => {
     fireEvent.click(screen.getByRole('button', {name: /Account|Settings/, exact:true}));
     expect(await screen.findByRole('heading', {name:'Settings',level:1,exact:true})).toHaveFocus();
     expect(screen.getByRole('link',{name:'Request account deletion'})).toHaveAttribute('href','/delete-account');
+    expect(screen.getByRole('link',{name:'Privacy policy'})).toHaveAttribute('href','/privacy');
     const accountSection=screen.getByRole('heading',{name:'Account',exact:true}).closest('section');
     expect(accountSection).toContainElement(screen.getByText('Sign out'));
     expect(accountSection).toContainElement(screen.getByRole('link',{name:'Request account deletion'}));

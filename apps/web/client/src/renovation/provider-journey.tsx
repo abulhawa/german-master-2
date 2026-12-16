@@ -1,3 +1,4 @@
+import { LegalLinks } from './legal-links';
 import { useLearnerRoute, navigateLearner, readLearnerRoute, backInLearner } from './navigation';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useAppearance } from './appearance';
@@ -230,5 +231,5 @@ export function ProviderLearnerJourney({host,origin,deletionEnabled=false}:{host
     <FoundationButton disabled={busy} onClick={()=>{setPassword('');navigateLearner('resend');}}>{recoveryCopy[locale].resend}</FoundationButton>
     {confirmation&&<p role="status">{c.confirmation}</p>}
     {busy&&<p role="status">{c.checking}</p>}{(failed||oauthFailed)&&<><p role="alert">{c.failed}</p><FoundationButton disabled={busy} onClick={()=>setRetry(v=>v+1)}>{c.retry}</FoundationButton></>}
-  </PracticeCard></div></main>;
+  </PracticeCard><LegalLinks locale={locale}/></div></main>;
 }

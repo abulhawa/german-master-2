@@ -1,5 +1,9 @@
 # German Master 2.0 current checkpoint
 
+## Web legal navigation and theme — 16 December 2026
+
+Add public Home legal links, Settings privacy links and sign-in legal links, with English/German labels. Match both static legal documents to the GM2 generated theme tokens, app icon and stored appearance preference. The direct URLs and policy text remain unchanged and require no JavaScript. Production deployment remains owner-authorized and manual. CI and production verification are separate gates.
+
 ## Refined app icon ready for the next update — 16 December 2026
 
 The blue-and-white ü now has square umlaut dots and a taller right stem. The

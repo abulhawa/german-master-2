@@ -1,3 +1,4 @@
+import { LegalLinks, PrivacyPolicyLink } from './legal-links';
 import { PracticeModeButton, WordOrderMode, WORD_ORDER_STORAGE_KEY } from './practice-mode';
 import { PracticePrompt } from './practice-prompt';
 import { useLearnerRoute, navigateLearner } from './navigation';
@@ -400,6 +401,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
         <PracticeCard className="gm-settings-group"><h2>{s.account}</h2>
         {accountSecurity?.(state.locale, busy || loaded.damaged)}
         {authenticated ? <PrivacySignOut authenticated locale={state.locale} blocked={busy || loaded.damaged} signedOut={false} complete={false} leave={onSignOut} resume={()=>{}} /> : <details className="gm-account-disclosure"><summary>{s.signOut}</summary><PrivacySignOut locale={state.locale} blocked={busy || loaded.damaged} signedOut={false} complete={false} leave={onSignOut} resume={()=>{}} /></details>}
+        <PrivacyPolicyLink locale={state.locale} settings/>
         <a className="gm-button gm-settings-row gm-secondary" href="/delete-account" target="_blank" rel="noopener noreferrer">{state.locale==='de'?'Kontolöschung anfordern':'Request account deletion'}</a>
         {identityControl?.(state.locale,busy||loaded.damaged)}
         </PracticeCard>
@@ -529,6 +531,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
         </PracticeCard></>}
         {p && <details><summary>{c.saved}</summary><p>{c.discardNote}</p><FoundationButton className="gm-secondary" disabled={busy || !!p.completion && !p.completionReceipt} onClick={() => { preference({ practice: null }); navigate("home"); }}>{c.discard}</FoundationButton></details>}
       </>}
+      {view === 'home' && <LegalLinks locale={state.locale}/>}
     </div>
   </main>;
 }

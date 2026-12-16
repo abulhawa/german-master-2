@@ -91,10 +91,13 @@ it("requires an account only when opening account-dependent pages and allows ret
   const onAuth = vi.fn();
   render(<GuestStarterJourney onAuth={onAuth} />);
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  expect(screen.getByRole("link", {name: "Privacy policy"})).toHaveAttribute("href", "/privacy");
+  expect(screen.getByRole("link", {name: "Account deletion"})).toHaveAttribute("href", "/delete-account");
   for (const page of ["Progress", "Settings"]) {
 
     fireEvent.click(screen.getByRole("button", { name: page, exact: true }));
     expect(screen.getByRole("heading", { name: page })).toBeInTheDocument();
+    if (page === "Settings") expect(screen.getByRole("link", {name: "Privacy policy"})).toHaveAttribute("href", "/privacy");
     expect(screen.getByRole("status")).toHaveTextContent(page === "Settings" ? "Sign in to keep your progress." : "This page requires an account");
     expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
