@@ -774,3 +774,20 @@ describe("confirmed read reconciliation", () => {
     await pull(api, recovered, () => {}); expect(api.sync).toHaveBeenCalledWith(cursor);
   });
 });
+
+it("opens saved practice while startup progress is still loading", async () => {
+  const api = apiFixture();
+  const saved = emptyJourney();
+  saved.practice = {request: sessionRequest(), session, index: 0,
+    draft: {type: "short_answer", text: "saved draft"}, assisted: false, pending: null,
+    pendingExposure: null, evaluation: null, rejected: false, confirmedCount: 0,
+    correctCount: 0, skippedCount: 0};
+  saveJourney(localStorage, saved);
+  api.targets = vi.fn(() => new Promise(() => {}));
+  render(<LearnerJourney api={api} />);
+  const resume = await screen.findByRole("button", {name: "Continue practice"});
+  expect(resume).toBeEnabled();
+  fireEvent.click(resume);
+  expect(await screen.findByLabelText("Your answer")).toHaveValue("saved draft");
+  expect(api.targets).toHaveBeenCalled();
+});
