@@ -1,5 +1,29 @@
 # German Master 2.0 current checkpoint
 
+## Android 0.2.09 checks green, awaiting owner signing — 16 December 2026
+
+The [full Android release workflow](https://github.com/abulhawa/german-master-2/actions/runs/49727013153)
+passed on `b192bfc9`. Preview APK packaging was isolated from lint after the
+combined CI step failed. Local full checks also passed: 231 native tests,
+one optional owner screenshot capture skipped, no failures, plus debug and
+preview assembly and debug, release and preview lint.
+
+The unsigned production-configured AAB is at
+`apps/android/app/build/outputs/bundle/release/app-release.aab` with SHA-256
+`395b7534491dc1942a564c4df0d4a0a3cc2e6473d1f4eccef9fbfa1f209e6146`.
+The Android sources are identical between artifact revision `c8200980` and
+the CI-only change `b192bfc9`. The updated preview reopened preserved Practice
+feedback on the OnePlus 5. The same phone still has Play-installed version 29
+with the app signing certificate.
+
+The next action is for the owner to sign the version 30 AAB with the verified
+upload key. Then upload it as a Play draft and, if Play provides a signed APK
+before rollout, verify its signing certificate and install it over version 29
+without clearing data. If a signed draft APK is unavailable, confirm the
+test distribution scope before using the existing internal track. Production
+publication remains conditional on that test. No signed bundle, upload, or
+release was present at handoff. Web deployment remains off.
+
 ## Android 0.2.09 release validation — 16 December 2026
 
 Moved the Android candidate to version code 30 following the Play listing's
