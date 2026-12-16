@@ -19,7 +19,8 @@ const navigation = new NetworkFirst({
 // Register ahead of precache routes: online refresh must obtain current HTML.
 registerRoute(
   ({ request, url }) => request.mode === 'navigate' && url.origin === self.location.origin
-    && !/^\/(?:api|v2)(?:\/|$)/.test(url.pathname),
+    && !/^\/(?:api|v2)(?:\/|$)/.test(url.pathname)
+    && !/^\/(?:privacy|delete-account)(?:\.html)?\/?$/.test(url.pathname),
   async context => {
     try { return await navigation.handle(context); }
     catch { return await matchPrecache('/index.html') ?? Response.error(); }
