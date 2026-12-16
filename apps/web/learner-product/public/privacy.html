@@ -221,7 +221,10 @@
           <ul>
             <li><strong>Local data only:</strong> guest practice may be temporary; local settings, drafts and pending work may be stored in app-private storage or browser storage, depending on the client.</li>
             <li><strong>Optional account data:</strong> if you create or sign in to an account, we process your email address, account identifier and authentication/session information through Supabase Auth. If a third-party sign-in method is offered and you select it, the selected provider handles authentication.</li>
-            <li><strong>Synced practice data:</strong> if signed in, saved sessions, task identifiers, submitted answers and results, response timing, hints, CEFR level, timestamps, preferences and progress metadata may be processed by our backend to provide and synchronize learning history.</li>
+            <li><strong>Synced practice data:</strong> if signed in, saved sessions, task identifiers, submitted answers and results, response timing, hints, CEFR level, timestamps, language and time-zone preferences, review schedules and progress metadata may be processed by our backend to provide and synchronize learning history.</li>
+            <li><strong>App installation identifiers:</strong> a service-generated device identifier may be associated with an account and learning activity to distinguish devices and synchronize practice. It is not an advertising identifier.</li>
+            <li><strong>Exercise reports:</strong> if you report a problem with an exercise, the report category, exercise reference and related account and submission metadata may be stored to investigate and improve learning content.</li>
+            <li><strong>Technical service data:</strong> hosting and authentication providers may process network information (such as IP addresses), request times and security or error logs to deliver, protect and troubleshoot the service.</li>
             <li><strong>No tracking:</strong> we do not collect location, advertising ID, contacts, or usage analytics for tracking purposes.</li>
           </ul>
 
@@ -232,10 +235,10 @@
           <p>The App uses internet access to load or update German learning content, authenticate signed-in users, and sync practice history when you are signed in. Guest practice does not require an account; unsaved guest work may be lost when leaving practice or closing the app.</p>
 
           <h2>5. Data Retention and Deletion</h2>
-          <p>Local data may remain on your device until cleared. You can remove local data by clearing app storage in Android settings, uninstalling the app, or clearing site data in your browser. Account learning data is retained to provide your account and progress until deletion is requested, except where retention is required for legal, security, fraud-prevention or abuse-prevention purposes. If you signed in and want synced account or practice data deleted from our backend, use the <a href="/delete-account">account deletion request page</a>. Where available, you can also use account controls in Settings to export or delete account data.</p>
+          <p>Local data may remain on your device until cleared. Device backups and limited technical or deletion records may persist separately according to applicable retention rules. You can remove local data by clearing app storage in Android settings, uninstalling the app, or clearing site data in your browser. Account learning data is retained to provide your account and progress until deletion is requested, except where retention is required for legal, security, fraud-prevention or abuse-prevention purposes. If you signed in and want synced account or practice data deleted from our backend, use the <a href="/delete-account">account deletion request page</a>. In Android Settings, choose Request account deletion to open that page and follow the instructions. A deletion request can be sent by email; opening the page does not itself delete your account.</p>
 
           <h2>6. Security</h2>
-          <p>Android local app data is stored in app-private storage. Web local data uses browser storage. Synced data is transmitted using encrypted network connections and associated with your authenticated account.</p>
+          <p>Android local app data is stored in app-private storage; Android system backup may retain eligible local app data according to your device and backup settings. Web local data uses browser storage. Synced data is transmitted using encrypted network connections and associated with your authenticated account.</p>
 
           <h2>7. Children's Privacy</h2>
           <p>The App is not directed to children under 13, and we do not knowingly collect personal information from children.</p>
