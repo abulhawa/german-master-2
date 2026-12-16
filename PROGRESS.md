@@ -1,5 +1,17 @@
 # German Master 2.0 current checkpoint
 
+## Refined app icon ready for the next update — 16 December 2026
+
+The blue-and-white ü now has square umlaut dots and a taller right stem. The
+same mark supplies the Android launcher, Play listing asset and web icons.
+The current Play submission and live listing were left as submitted.
+
+`npm run check`, `npm test` (694 passed) and the learner-product build passed.
+Android debug assembly, lint and unit tests passed (231 passed, one opt-in
+screenshot test skipped). The icon was inspected at 32 px. Device launcher
+appearance remains unverified. For the next authorized release, check the
+launcher on-device and publish the matching Play listing and web assets.
+
 ## Android 0.2.09 submitted to Play Production review — 16 December 2026
 
 The owner completed the trader declaration and sent the Production change for
