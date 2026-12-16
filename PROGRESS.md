@@ -1,5 +1,14 @@
 # German Master 2.0 current checkpoint
 
+## Android 0.2.09 submitted to Play Production review — 16 December 2026
+
+The owner completed the trader declaration and sent the Production change for
+review. Play's [Publishing overview](https://play.google.com/console/u/1/developers/6040910460130597068/app/4973994228174159248/publishing)
+lists version 30 (0.2.09) under Changes in review, with a full rollout queued and
+quick checks still running. Managed publishing is off, so approval can trigger
+automatic publication. Version 29 remains the last published release at this
+checkpoint. The in-place upgrade test of version 30 is still pending.
+
 ## Android 0.2.09 queued for submission — 16 December 2026
 
 Saved the version 30 Production rollout in Publishing overview. Google Play
