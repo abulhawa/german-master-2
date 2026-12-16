@@ -74,7 +74,7 @@ class LearnerShellTest {
         compose.onNodeWithText("Reconnect your account to view your email.").assertExists()
     }
     private val id = "00000000-0000-4000-8000-000000000001"
-    private fun repository(completed: Boolean, pending: Boolean = false, blockRefresh: Boolean = false, authenticated:Boolean=false,saveWorks:Boolean=false): LearnerRepository {
+    private fun repository(completed: Boolean, pending: Boolean = false, blockRefresh: Boolean = false, authenticated:Boolean=false,saveWorks:Boolean=false, cachedCatalog:Boolean=false): LearnerRepository {
         val prefs = ProfilePreferences("en", "UTC", "B1", 5)
         var profile = LearnerProfile("v2", 0, completed, prefs)
         val targets = listOf(ConfirmedTarget(id, "retained-evidence-v1", "needs_practice", 1, 0, false, 0, 1, emptyList(), true))
@@ -86,11 +86,19 @@ class LearnerShellTest {
             override suspend fun targets(cursor: String) = TargetPage("v2", "2026-10-04T10:00:00Z", targets, "", id)
         }
         val store = object : LearnerStore {
-            var cache = LearnerCache(profile = profile, pending = if (pending) ProfileRequest("v2", id, 0, prefs) else null, targets = targets)
+            var cache = LearnerCache(profile = profile, catalog = if (cachedCatalog) Catalog("v2", id, "unpublished_local_draft", emptyList(), emptyList()) else null, pending = if (pending) ProfileRequest("v2", id, 0, prefs) else null, targets = targets)
             override fun read() = cache
             override fun write(value: LearnerCache) { cache = value }
         }
         return LearnerRepository(api, store, revoke=if(authenticated) ({}) else null)
+    }
+    @Test fun cachedHomeRemainsInteractiveWhileStartupRefreshWaits() {
+        val repo = repository(true, blockRefresh = true, cachedCatalog = true)
+        compose.setContent { FoundationTheme { LearnerShell(repo) } }
+        compose.onNodeWithText("Your German practice").assertExists()
+        compose.onNodeWithText("Loading…").assertDoesNotExist()
+        compose.onNode(hasText("Settings") and hasClickAction()).assertIsEnabled().performClick()
+        compose.onNodeWithText("Account").assertExists()
     }
     @Test fun replacingAccountClearsPreviousLearnersUiWhileTheNewRefreshIsStillPending() {
         val a = repository(true,true); val b = repository(true,blockRefresh=true)

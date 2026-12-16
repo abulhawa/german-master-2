@@ -136,6 +136,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
   const appearance = useAppearance(state.theme);
   const current = useRef(state);
   const route=useLearnerRoute();
+  const practiceOrigin = useRef({view: "home", selectedId: null} as typeof route);
   const view:WorkspaceView=['home','practice','progress','topics','topic','target','account'].includes(route.view)?route.view as WorkspaceView:route.view==='downloads'?'account':'home';
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [profileFailed, setProfileFailed] = useState(false);
@@ -206,7 +207,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
   async function loadProfile() {
     setProfileFailed(false);
     // This background read must not dismiss an error from concurrent progress refresh.
-    try { const work = async () => { const value = await api.profile(); commit({ ...current.current, locale: value.preferences.locale }, false); setProfile(value); }; await (owner ? owner.run(work) : work()); }
+    try { account.assertCurrent(); const value = await api.profile(); const work = async () => { account.assertCurrent(); commit({ ...current.current, locale: value.preferences.locale }, false); setProfile(value); }; await (owner ? owner.run(work) : work()); }
     catch { setProfileFailed(true); }
   }
   async function syncAllOwned() {
@@ -218,13 +219,39 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
       setProgressStale(false);
     } catch (error) { setProgressStale(true); throw error; }
   }
-  useEffect(() => { void refresh(); void loadCatalog(); void loadProfile(); }, [api]);
+  useEffect(() => {
+    let active = true;
+    const before = current.current.confirmed;
+    async function refreshOnOpen() {
+      try {
+        account.assertCurrent();
+        const fresh = await snapshot(api);
+        const apply = async () => {
+          if (!active || current.current.confirmed !== before) return;
+          account.assertCurrent();
+          commit({ ...current.current, confirmed: fresh }, false);
+          setProgressStale(false);
+        };
+        if (active) await (owner ? owner.run(apply) : apply());
+      } catch {
+        if (active && current.current.confirmed === before) {
+          setProgressStale(true);
+          if (!lock.current) setError(error => error ?? "unavailable");
+        }
+      }
+    }
+    if (!loaded.damaged) void refreshOnOpen();
+    void loadCatalog();
+    void loadProfile();
+    return () => { active = false; };
+  }, [api]);
   useEffect(() => { if (!setup || view === "practice") heading.current?.focus(); }, [view, selectedId, p?.index, p?.session?.id, setup]);
   useEffect(() => { if (p?.evaluation) feedback.current?.focus(); }, [p?.evaluation]);
   useEffect(() => { if (view === 'practice') heading.current?.focus(); }, [p?.completion, view]);
 
   async function start(focus?: PracticeFocus) {
     if (!canPractice) return;
+    if (view !== "practice") practiceOrigin.current = { ...route, view };
     navigate("practice");
     await run(async () => {
       let practice = current.current.practice;
@@ -351,7 +378,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
     <div className="gm-column gm-workspace-content">
       {view === 'practice' ? <header className="gm-practice-header"><strong>German Master</strong>
         <PracticeModeButton locale={state.locale} wordOrder={wordOrder} disabled={busy} onToggle={() => setWordOrder(value => !value)}/>
-        <FoundationButton className="gm-secondary" disabled={busy} onClick={() => navigate("home")}>{c.close}</FoundationButton>
+        <FoundationButton className="gm-secondary" disabled={busy} onClick={() => navigateLearner(practiceOrigin.current.view, practiceOrigin.current.selectedId)}>{c.close}</FoundationButton>
         <GrammarReference locale={state.locale}/>
       </header> : <header className="gm-workspace-header"><span>{view === 'home' ? s.homeLabel : s.workspace}</span>{confirmed && <span className="gm-status"><span className="gm-status-dot" aria-hidden="true"/>{s.confirmed}</span>}</header>}
       {view === 'account' && !setup && <>
@@ -367,12 +394,12 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
           <label>{c.theme}<select value={appearance.theme} onChange={e => { appearance.choose(e.target.value as Appearance); preference({ theme: e.target.value as Journey['theme'] }); }}><option value="system">{c.system}</option><option value="light">{c.light}</option><option value="dark">{c.dark}</option></select></label>
         </div></PracticeCard>
         <PracticeCard className="gm-settings-group"><h2>{s.practicePreferences}</h2>
-        {authenticated ? <label className="gm-field">{c.level}<select disabled={busy||!profile} value={profile?.preferences.level??'B1'} onChange={event=>void instantPreference({level:event.target.value as 'B1'|'B2'})}><option>B1</option><option>B2</option></select></label> : <FoundationButton className="gm-settings-row gm-secondary" disabled={busy || !profile} onClick={() => setEditingSetup(true)}><span>{c.level}</span><small>{profile?.preferences.level} · {profile?.preferences.learningContext==='work'?s.germanForWork:s.generalGerman}</small></FoundationButton>}
+        {authenticated ? <label className="gm-settings-value">{c.level}<select disabled={busy||!profile} value={profile?.preferences.level??'B1'} onChange={event=>void instantPreference({level:event.target.value as 'B1'|'B2'})}><option>B1</option><option>B2</option></select></label> : <FoundationButton className="gm-settings-row gm-secondary" disabled={busy || !profile} onClick={() => setEditingSetup(true)}><span>{c.level}</span><small>{profile?.preferences.level} · {profile?.preferences.learningContext==='work'?s.germanForWork:s.generalGerman}</small></FoundationButton>}
         </PracticeCard>
       </>}
       {localAccess && onReauthenticate && <div className="gm-connection-note"><p role="status">{providerCopy[state.locale].local}</p><FoundationButton className="gm-secondary" onClick={onReauthenticate}>{providerCopy[state.locale].reauth}</FoundationButton></div>}
       {profileFailed && <><p role="alert">{c.setupError}</p><FoundationButton onClick={() => void loadProfile()}>{c.reloadProfile}</FoundationButton></>}
-      {!profile && !profileFailed && <p role="status">{c.profileLoading}</p>}
+      {!profile && !profileFailed && (!p || complete) && <p role="status">{c.profileLoading}</p>}
       {setup && profile && view !== "practice" && !loaded.damaged && <ProfileSetup key={`${profile.revision}:${syncRevision}`} profile={profile} api={api} storage={storage}
         owner={owner} authenticated={authenticated}
         onPreviewLocale={locale => preference({ locale })}
@@ -393,7 +420,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
             {!catalogFailed && catalog && availableCount === 0 && <div className="gm-empty-content"><p>{s.noQuestions}</p><FoundationButton className="gm-secondary" disabled={busy || !profile} onClick={()=>setEditingSetup(true)}>{c.editSetup}</FoundationButton></div>}
           </div><StudyArt/></div>
           {catalog && catalog.topics.length > 0 && <section className="gm-explore-section"><div className="gm-section-heading"><div><h2>{s.explore}</h2><p>{s.exploreNote}</p></div><FoundationButton className="gm-text-button gm-secondary" onClick={()=>navigate('topics')}>{nothingDue ? h.chooseTopic : s.browseTopics}<ArrowRight aria-hidden="true"/></FoundationButton></div>
-            <div className="gm-topic-grid">{catalog.topics.map((topic,index)=><FoundationButton key={topic.id} className="gm-topic-tile gm-secondary" onClick={()=>{navigate('topic', topic.id);}}><span className="gm-tile-number">{String(index+1).padStart(2,'0')}</span><BookOpen aria-hidden="true"/><span className="gm-tile-title">{topic.title[state.locale]}</span><span className="gm-tile-note">{catalog.targets.filter(t=>t.topicId===topic.id).length} {s.targetCount}</span><ArrowRight className="gm-tile-arrow" aria-hidden="true"/></FoundationButton>)}</div>
+            <div className="gm-topic-grid">{catalog.topics.map((topic,index)=><FoundationButton key={topic.id} className="gm-topic-tile gm-secondary" onClick={()=>{navigate('topic', topic.id);}}><span className="gm-tile-number">{String(index+1).padStart(2,'0')}</span><BookOpen aria-hidden="true"/><span className="gm-tile-title">{topic.title[state.locale]}</span><span className="gm-tile-note">{catalog.targets.filter(t=>t.topicId===topic.id).reduce((sum,t)=>sum+t.availableQuestionCount,0)} {s.questionCount}</span><ArrowRight className="gm-tile-arrow" aria-hidden="true"/></FoundationButton>)}</div>
           </section>}
         </>}
         {view === 'home' && !setup && confirmed && confirmed.targets.some(t => t.state === 'needs_practice' || t.isDue) && <PracticeCard>
@@ -468,6 +495,7 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
           {view === "topics" && catalog && <ul className="gm-targets gm-collection">{catalog.topics.map(topic => <li key={topic.id}>
             <FoundationButton className="gm-secondary" onClick={() => { navigate("topic", topic.id); }}>{topic.title[state.locale]}</FoundationButton>
             <p>{c.available}: {catalog.targets.filter(t => t.topicId === topic.id).reduce((sum,t) => sum + t.availableQuestionCount, 0)}</p>
+            <FoundationButton className="gm-secondary" disabled={busy || !canPractice || (!p || complete) && !catalog.targets.some(t=>t.topicId===topic.id&&t.availableQuestionCount>0)} onClick={()=>void start({type:"topic",id:topic.id})}>{p && !complete ? c.resume : c.practise}</FoundationButton>
           </li>)}</ul>}
           {view === "topic" && selectedTopic && catalog && <><p className="gm-topic-description">{s.topicDetailIntro}</p>
             {focusAction({ type: "topic", id: selectedTopic.id }, catalog.targets.filter(t => t.topicId === selectedTopic.id).reduce((sum,t) => sum + t.availableQuestionCount, 0))}

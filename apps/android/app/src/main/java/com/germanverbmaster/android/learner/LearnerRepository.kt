@@ -5,6 +5,7 @@ import com.germanverbmaster.android.foundation.ContractReader
 import com.germanverbmaster.android.foundation.PreparedPackReader
 import com.germanverbmaster.android.foundation.OfflineGrader
 import com.germanverbmaster.android.foundation.contract.*
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -549,6 +550,25 @@ class LearnerRepository(transport: LearnerApi, private val store: LearnerStore, 
             commit(state.copy(practice = null,completedOffline = state.completedOffline + p))
         } else { check(p?.let { it.completion == null || it.completionReceipt != null } != false); commit(state.copy(practice = null)) }
     }
+    /** Read startup data outside the mutation lock; never overwrite a newer account snapshot. */
+    suspend fun refreshOnOpen(): Boolean = kotlinx.coroutines.coroutineScope {
+        val before = mutex.withLock { state }
+        val profile = async { api.profile() }
+        val catalog = async { api.catalog() }
+        val progress = async { snapshot() }
+        val updatedProfile = profile.await()
+        val updatedCatalog = catalog.await()
+        val fresh = progress.await()
+        mutex.withLock {
+            if (state.identityDeletion != null || state.deletion != null || state.signedOut ||
+                state.profile != before.profile || state.catalog !== before.catalog ||
+                state.targets !== before.targets || state.syncCursor != before.syncCursor) return@withLock false
+            commit(state.copy(profile = updatedProfile, catalog = updatedCatalog, targets = fresh.targets,
+                generatedAt = fresh.generatedAt, syncCursor = fresh.syncCursor))
+            true
+        }
+    }
+
     suspend fun refresh() = mutex.withLock {
         val profile = api.profile()
         val catalog = api.catalog()

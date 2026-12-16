@@ -64,6 +64,11 @@ private fun AccountLearnerShell(repository: LearnerRepository, onSignIn: (() -> 
     androidx.activity.compose.BackHandler(enabled=screen!="home"&&screen!="practice") {
         screen=when(screen) { "setup"->"account"; "target"->"topic"; "topic"->"topics"; else->"home" }
     }
+    var practiceOrigin by rememberSaveable { mutableStateOf("home") }
+    fun openPractice() {
+        if (screen != "practice") practiceOrigin = screen
+        screen = "practice"
+    }
     val pageScroll = rememberScrollState()
     LaunchedEffect(screen, detailId) { pageScroll.scrollTo(0) }
     val scope = rememberCoroutineScope()
@@ -77,7 +82,22 @@ private fun AccountLearnerShell(repository: LearnerRepository, onSignIn: (() -> 
             finally { cache = repository.state; if(cache.practice?.let { it.offlinePack == null && it.session != null && it.index == it.session.questions.size } == true) fresh = !failed; busy = false }
         }
     }
-    LaunchedEffect(repository) { if (cache.identityDeletion == null && cache.deletion == null && !cache.signedOut) run {} }
+    LaunchedEffect(repository) {
+        if (cache.identityDeletion != null || cache.deletion != null || cache.signedOut) return@LaunchedEffect
+        if (cache.profile?.setupCompleted != true || cache.catalog == null) {
+            run {}
+        } else {
+            try {
+                if (withContext(Dispatchers.IO) { repository.refreshOnOpen() }) fresh = true
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Keep the cached practice usable and the existing freshness state.
+            } finally {
+                cache = repository.state
+            }
+        }
+    }
     LaunchedEffect(cache.profile?.setupCompleted,busy) {
         if(!busy&&repository.authenticatedAccount&&cache.profile?.setupCompleted==false&&cache.pending==null)
             run(false) {repository.save(requireNotNull(cache.profile).preferences)}
@@ -138,7 +158,7 @@ private fun AccountLearnerShell(repository: LearnerRepository, onSignIn: (() -> 
             }
             if (failed) Text(label("Could not refresh or save. Saved work remains available. Retry the saved operation.", "Aktualisieren oder Speichern fehlgeschlagen. Gespeicherte Daten bleiben erhalten. Gespeicherten Vorgang erneut versuchen."), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (screen == "practice" && cache.practice != null) {
-                NativePracticeView(requireNotNull(cache.practice), german, busy, { operation -> run(false) { operation(); if(repository.state.practice?.let { it.offlinePack == null && it.session != null && it.index == it.session.questions.size } == true) repository.refresh() } }, repository, { operation -> try { operation() } catch (_: Exception) { failed = true }; cache = repository.state }, openProgress = { screen = "progress"; run {} }, openTopics = { screen = "topics" }) { screen = "home" }
+                NativePracticeView(requireNotNull(cache.practice), german, busy, { operation -> run(false) { operation(); if(repository.state.practice?.let { it.offlinePack == null && it.session != null && it.index == it.session.questions.size } == true) repository.refresh() } }, repository, { operation -> try { operation() } catch (_: Exception) { failed = true }; cache = repository.state }, openProgress = { screen = "progress"; run {} }, openTopics = { screen = "topics" }) { screen = practiceOrigin }
             } else {
             if (cache.pending != null) {
                 Text(label("Your preferences are saved here and still need to sync. Your progress shows previously saved results.", "Deine Einstellungen sind hier gespeichert und müssen noch synchronisiert werden. Dein Lernstand zeigt die bisher gespeicherten Ergebnisse."))
@@ -192,7 +212,7 @@ private fun AccountLearnerShell(repository: LearnerRepository, onSignIn: (() -> 
                 }
                 if (screen == "home") {
                     StudyHome(cache, german, busy, fresh,
-                        start = { screen = "practice"; run(false) { repository.startPractice() } },
+                        start = { openPractice(); run(false) { repository.startPractice() } },
                         preferences = { screen = "setup" }, refresh = { run {} },
                         openTopic = { detailId = it; screen = "topic" }, openTarget = { detailId = it; screen = "target" })
                 } else if (screen == "account") {
@@ -204,8 +224,8 @@ private fun AccountLearnerShell(repository: LearnerRepository, onSignIn: (() -> 
                 } else if (screen in setOf("topics", "topic", "target")) {
                     NativeTopicsView(cache, screen, detailId, german, busy,
                         open = { destination, id -> screen = destination; detailId = id },
-                        resume = { screen = "practice"; run(false) { repository.startPractice() } },
-                        start = { focus -> run(false, { screen = "practice" }) { repository.startPractice(focus) } })
+                        resume = { openPractice(); run(false) { repository.startPractice() } },
+                        start = { focus -> run(false, { openPractice() }) { repository.startPractice(focus) } })
                 } else {
                     listOf("needs_practice" to label("Needs practice", "Braucht Übung"), "improving" to label("Improving", "Wird sicherer"), "mastered" to label("Mastered", "Sicher")).forEach { (state, title) ->
                         val targets = cache.targets.filter { it.state == state }
@@ -226,7 +246,7 @@ private fun AccountLearnerShell(repository: LearnerRepository, onSignIn: (() -> 
                     }
                     StudyPrimary(design(if(cache.practice!=null) R.string.study_continue else R.string.study_start),
                         !busy && (cache.practice!=null || cache.pending==null && (cache.catalog?.targets?.sumOf {it.availableQuestionCount} ?: 0)>0)) {
-                        screen="practice";run(false) {repository.startPractice()}
+                        openPractice();run(false) {repository.startPractice()}
                     }
                 }
             }

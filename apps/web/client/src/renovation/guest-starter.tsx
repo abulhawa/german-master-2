@@ -4,7 +4,7 @@ import { useLearnerRoute, navigateLearner } from './navigation';
 
 import { GrammarReference } from './grammar-reference';
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Home, ChartNoAxesColumn, BookOpen, UserRound, ArrowRight, Settings } from "lucide-react";
 import { useAppearance, type Appearance } from './appearance';
@@ -393,11 +393,12 @@ const starterRubrics = new Map<string, Rubric>([
   }],
 ]);
 
-function localEvaluation(exercise: Exercise, answer: Answer, assisted: boolean): Evaluation {
-
-  const bundled=practiceBundle.packs.flatMap<unknown>(p=>p.rubrics).map(r=>OfflineRubricSchema.parse(r)).find(r=>r.exerciseId===exercise.id&&r.exerciseRevision===exercise.revision);
-
-  const rubric = starterRubrics.get(`${exercise.id}@${exercise.revision}`) ?? bundled as Rubric | undefined;
+function localEvaluation(exercise: Exercise, answer: Answer, assisted: boolean, releaseId: string): Evaluation {
+  const rubric = releaseId === starterSession.contentReleaseId
+    ? starterRubrics.get(`${exercise.id}@${exercise.revision}`)
+    : practiceBundle.packs.filter(p => p.session.contentReleaseId === releaseId)
+      .flatMap<unknown>(p=>p.rubrics).map(r=>OfflineRubricSchema.parse(r))
+      .find(r=>r.exerciseId===exercise.id&&r.exerciseRevision===exercise.revision) as Rubric | undefined;
 
   if (!rubric) throw Error("Missing guest starter rubric");
   return grade(exercise, rubric, answer, assisted ? ["hint"] : []);
@@ -531,7 +532,11 @@ export function GuestStarterJourney({
   const view:PracticeView=['home','practice','progress','topics','downloads','account'].includes(route.view)
     ? route.view as PracticeView : ['topic','target'].includes(route.view)?'topics':'account';
 
-  function setView(view:'home'|'practice'|'progress'|'topics'|'downloads'|'account'){navigateLearner(view);}
+  const practiceOrigin = useRef<'home'|'topics'|'progress'|'downloads'|'account'>('home');
+  function setView(next:'home'|'practice'|'progress'|'topics'|'downloads'|'account'){
+    if (next === 'practice' && view !== 'practice') practiceOrigin.current = view;
+    navigateLearner(next);
+  }
 
   const [closing,setClosing]=useState(false);
   const [wordOrder, setWordOrder] = useState(false);
@@ -594,7 +599,7 @@ export function GuestStarterJourney({
     }
   }
 
-  function begin(reviewCurrent=false) {
+  function begin(reviewCurrent=false, selectedTopic=topic) {
     if (damaged) return;
     const next = {
       ...state,
@@ -602,7 +607,7 @@ export function GuestStarterJourney({
 
       session: (()=>{
 
-        const available=packs.filter(p=>!topic||p.topicId===topic);
+        const available=packs.filter(p=>!selectedTopic||p.topicId===selectedTopic);
 
         // The generated JSON contains thousands of heterogeneous question literals.
         // Its packs are schema-validated during release generation; avoid inferring one enormous TS union.
@@ -637,7 +642,7 @@ export function GuestStarterJourney({
     if (!question || state.feedback || storageError) return;
     const answer = readyAnswer(question.exercise, state.draft as Answer | null);
     if (!answer) return;
-    const evaluation = localEvaluation(question.exercise, answer, state.assisted);
+    const evaluation = localEvaluation(question.exercise, answer, state.assisted, state.session!.contentReleaseId);
     const attempt = {
       attemptId: crypto.randomUUID(),
       questionId: question.id,
@@ -711,7 +716,7 @@ export function GuestStarterJourney({
           <p className="gm-meta">{c.sessionBody}</p>
           <FoundationButton className="gm-start-action" disabled={storageError} onClick={() => active ? setView("practice") : begin(!!state.session)}>{active ? c.continueSession : state.session ? c.restart : c.start}<ArrowRight aria-hidden="true"/></FoundationButton>
 
-          <p className="gm-meta">{state.locale==='de'?'Ohne Konto geht deine Übung beim Verlassen verloren.':'Your practice is saved on this device.'}</p>
+          <p className="gm-meta">{state.locale==='de'?'Deine Übung wird auf diesem Gerät gespeichert.':'Your practice is saved on this device.'}</p>
 
         </PracticeCard></section>
         <div className="gm-session-topics"><div className="gm-section-heading"><h2>{c.covered}</h2><FoundationButton className="gm-text-button gm-secondary" onClick={() => setView('topics')}>{c.viewTopics}<ArrowRight aria-hidden="true"/></FoundationButton></div><div className="gm-topic-tags">{c.skills.map(skill => <span key={skill}>{skill}</span>)}</div></div>
@@ -719,9 +724,7 @@ export function GuestStarterJourney({
 
         <div className="gm-page-heading"><h1>{c.topics}</h1><p>{state.level} · {learningContext==='work'?(state.locale==='de'?'Deutsch im Beruf':'German for work'):(state.locale==='de'?'Allgemeines Deutsch':'General German')}</p></div>
 
-        {Array.from(new Map(packs.map(pack=>[pack.topicId,pack])).values()).map(pack=><PracticeCard key={pack.topicId}><h2>{pack.title[state.locale]}</h2><FoundationButton onClick={()=>{setTopic(pack.topicId);}} aria-pressed={topic===pack.topicId}>{state.locale==='de'?'Thema auswählen':'Select topic'}</FoundationButton></PracticeCard>)}
-
-        <FoundationButton onClick={()=>begin()}>{c.start}</FoundationButton>
+        {Array.from(new Map(packs.map(pack=>[pack.topicId,pack])).values()).map(pack=><PracticeCard key={pack.topicId}><h2>{pack.title[state.locale]}</h2><p className="gm-meta">{packs.filter(page=>page.topicId===pack.topicId).reduce((count,page)=>count+page.session.questions.length,0)} {state.locale==='de'?'Aufgaben':'questions'}</p><FoundationButton disabled={storageError} onClick={()=>{if(active)setView("practice");else {setTopic(pack.topicId);begin(false,pack.topicId);}}}>{active?c.continueSession:state.locale==='de'?'Thema üben':'Practise topic'}</FoundationButton></PracticeCard>)}
 
       </> : <>
         <div className="gm-page-heading"><h1>{view === 'account' ? c.settings : c[view]}</h1></div>
@@ -754,7 +757,7 @@ export function GuestStarterJourney({
         <FoundationButton className="gm-secondary" onClick={() => setView("account")}>{c.account}</FoundationButton>
         {!wordOrder && active && <FoundationButton className="gm-secondary" onClick={() => setClosing(true)}>{state.locale === "de" ? "Übung speichern" : "Save practice"}</FoundationButton>}
 
-        <FoundationButton className="gm-secondary" onClick={() => setView("home")}>{c.close}</FoundationButton>
+        <FoundationButton className="gm-secondary" onClick={() => setView(practiceOrigin.current)}>{c.close}</FoundationButton>
 
       </div>
     </header>

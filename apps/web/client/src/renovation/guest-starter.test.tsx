@@ -212,7 +212,7 @@ it("keeps primary navigation on account gates and makes Topics available without
   fireEvent.click(screen.getByRole("button",{name:"Topics",exact:true}));
   expect(screen.getByRole("button",{name:"Topics",exact:true})).toHaveAttribute("aria-current","page");
   expect(screen.getByRole("heading",{name:"Grammar foundations"})).toBeInTheDocument();
-  expect(screen.getByRole("button",{name:"Select topic"})).toBeEnabled();
+  expect(screen.getByRole("button",{name:"Practise topic"})).toBeEnabled();
   expect(screen.queryByRole("button",{name:"Sign in",exact:true})).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Progress",exact:true}));
   expect(screen.getByRole("navigation",{name:"Main navigation"})).toBeInTheDocument();
@@ -250,4 +250,15 @@ it("preserves an unfinished round while visiting Settings from Home", () => {
   expect(localStorage.getItem(TEMPORARY_KEY)).toBe(snapshot);
   fireEvent.click(screen.getByRole("button", { name: "Continue practice" }));
   expect(screen.getByRole("radio", { name: "Berufe" })).toBeChecked();
+});
+
+ it('starts a guest topic directly and closes back to Topics without losing the draft', () => {
+  render(<GuestStarterJourney onAuth={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button',{name:'Topics',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'Practise topic'}));
+  fireEvent.click(screen.getByRole('radio',{name:'Berufe'}));
+  fireEvent.click(screen.getByRole('button',{name:'Close practice'}));
+  expect(screen.getByRole('heading',{name:'Topics'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Continue practice'}));
+  expect(screen.getByRole('radio',{name:'Berufe'})).toBeChecked();
 });
