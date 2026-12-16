@@ -221,20 +221,34 @@ function ActiveLearnerJourney({ api: suppliedApi, storage: suppliedStorage, acco
   }
   useEffect(() => {
     let active = true;
-    const before = current.current.confirmed;
+    let expected = current.current.confirmed;
+    // Keep cursor recovery and the authoritative snapshot, but perform remote
+    // reads outside the practice/ownership lock. Only publish a still-current
+    // snapshot under the normal account/deletion barrier.
+    async function publish(value: NonNullable<Journey["confirmed"]>, final: boolean) {
+      const apply = async () => {
+        if (!active || current.current.confirmed !== expected) return false;
+        account.assertCurrent();
+        commit({ ...current.current, confirmed: value }, false);
+        expected = value;
+        if (final) setProgressStale(false);
+        return true;
+      };
+      return active && (owner ? await owner.run(apply) : await apply());
+    }
     async function refreshOnOpen() {
       try {
         account.assertCurrent();
+        if (expected) {
+          // A failed or expired continuation must never replace a saved cursor
+          // with an incomplete page chain. The delta pull handles cursor reset.
+          const recovered = await pull(api, expected, () => {});
+          if (!await publish(recovered, false)) return;
+        }
         const fresh = await snapshot(api);
-        const apply = async () => {
-          if (!active || current.current.confirmed !== before) return;
-          account.assertCurrent();
-          commit({ ...current.current, confirmed: fresh }, false);
-          setProgressStale(false);
-        };
-        if (active) await (owner ? owner.run(apply) : apply());
+        await publish(fresh, true);
       } catch {
-        if (active && current.current.confirmed === before) {
+        if (active && current.current.confirmed === expected) {
           setProgressStale(true);
           if (!lock.current) setError(error => error ?? "unavailable");
         }
