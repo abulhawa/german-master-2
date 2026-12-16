@@ -1,5 +1,14 @@
 # German Master 2.0 current checkpoint
 
+## Android 0.2.09 queued for submission — 16 December 2026
+
+Saved the version 30 Production rollout in Publishing overview. Google Play
+reports one unsubmitted change and an incomplete app-level trader status
+declaration. The developer account is classified as a trader, but the owner
+must confirm whether it applies to German Master at app level. No declaration
+was saved and no review was submitted. Managed publishing is off and the
+in-place upgrade check remains outstanding.
+
 ## Android 0.2.09 accepted as a Play Production draft — 16 December 2026
 
 Play Console validated the signed 0.2.09 AAB, version code 30, and saved it
