@@ -1,5 +1,19 @@
 # German Master 2.0 current checkpoint
 
+## Android 0.2.09 accepted as a Play Production draft — 16 December 2026
+
+Play Console validated the signed 0.2.09 AAB, version code 30, and saved it
+with German release notes in [Production draft release 3](https://play.google.com/console/u/1/developers/6040910460130597068/app/4973994228174159248/tracks/4697412911303751048/releases/3/prepare).
+Production review and rollout have not been submitted. The approved upload
+certificate was verified on the signed bundle before upload.
+
+Play generated a signed universal APK for the draft, which can be used without
+rolling out to a tester track. The Edge download remains unfinished and its
+internal downloads page is unavailable to browser automation. Next, complete
+that download in Edge, verify the downloaded APK against the known Play app
+signing certificate, then replace version 29 in place on the OnePlus 5 and run
+the bounded checks before submitting the release.
+
 ## Android 0.2.09 checks green, awaiting owner signing — 16 December 2026
 
 The [full Android release workflow](https://github.com/abulhawa/german-master-2/actions/runs/49727013153)
