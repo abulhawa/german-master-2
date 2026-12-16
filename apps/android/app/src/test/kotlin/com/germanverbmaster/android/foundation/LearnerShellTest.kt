@@ -98,7 +98,7 @@ class LearnerShellTest {
         compose.onNodeWithText("Your German practice").assertExists()
         compose.onNodeWithText("Loading…").assertDoesNotExist()
         compose.onNode(hasText("Settings") and hasClickAction()).assertIsEnabled().performClick()
-        compose.onNodeWithText("Account").assertExists()
+        compose.onNode(hasText("Account") and !hasClickAction()).assertExists()
     }
     @Test fun replacingAccountClearsPreviousLearnersUiWhileTheNewRefreshIsStillPending() {
         val a = repository(true,true); val b = repository(true,blockRefresh=true)
