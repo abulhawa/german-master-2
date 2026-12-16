@@ -2,7 +2,24 @@
 
 One monorepo for the React web learner, native Kotlin Android learner, versioned exercise contracts, authoritative TypeScript learning engine, PostgreSQL/Supabase backend, content and verification.
 
-## Current status (25 October 2026)
+## Production resource registry (16 December 2026)
+
+**German Master 2.0 is the only supported product.** `X` means retired for German Master development and deployment; preserve history and data, and do not route new work to an X resource. A retired resource may still support an older installed app until its migration is complete.
+
+| Status | Resource | Role |
+| --- | --- | --- |
+| KEEP | GitHub `abulhawa/german-master-2` | Sole development repository (web, native Android, API, database schema and content) |
+| KEEP | Vercel `german-master-v2` | Production web/API, `https://germanmaster.qortxai.com` |
+| KEEP | Supabase `german-master-v2-clean` | Sole v2 production Auth/PostgreSQL project, Frankfurt; currently inactive, recovery required |
+| X | Supabase `german-master-v2-archive` | Retired v2 predecessor; inactive, preserve for recovery only |
+| X | Vercel `german-master` | Legacy web hosting; no canonical production domain, preserve existing aliases until dependency audit |
+| X | GitHub `abulhawa/german-master` | Archived v1 web source |
+| X | GitHub `abulhawa/GermanVerbMaster-Android` | Superseded v1 Android source; preserve signing continuity and history |
+| X (German Master only) | Legacy German Master tables in shared Supabase `Ali's Project` | Do not use for v2; shared project itself remains active for unrelated workloads. Do not pause, delete, rename schemas/tables or disrupt other applications. |
+
+Use the stable Supabase project reference `sqgjsmiaprsuilcjmaav` for v2 production verification. Do not restore or switch to the archived predecessor. Do not create a replacement database to resolve an inactive status. The production database recovery, deployment and Play release remain distinct operations. Retired labels are administrative, not proof that all old installed clients have migrated. Preserve application ID and existing signing identity. No deletion, credential rotation, domain reassignment or automatic deployment is authorized by this registry.
+
+## Historical status (25 October 2026)
 
 The clean backend recovery and authorized production cutover were completed on
 24 October. The earlier production 503 incident and preview-only cutover plan
