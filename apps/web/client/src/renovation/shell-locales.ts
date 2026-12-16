@@ -1,6 +1,7 @@
 export const shellCopy = {
   en: {
     settings: 'Settings',
+    legal: 'Legal information', privacyPolicy: 'Privacy policy', accountDeletion: 'Account deletion',
     practicePreferences:'Practice preferences', generalGerman:'General German', germanForWork:'German for work',
     learn: 'Learn German', homeLabel: 'Your learning space', session: 'A small step, every day.',
     learningNote: 'A focused session. Clear feedback. German that stays with you.',
@@ -20,6 +21,7 @@ export const shellCopy = {
   },
   de: {
     settings: 'Einstellungen',
+    legal: 'Rechtliche Informationen', privacyPolicy: 'Datenschutzerklärung', accountDeletion: 'Kontolöschung',
     practicePreferences:'Übungseinstellungen', generalGerman:'Allgemeines Deutsch', germanForWork:'Deutsch im Beruf',
     learn: 'Deutsch lernen', homeLabel: 'Dein Lernraum', session: 'Jeden Tag einen kleinen Schritt.',
     learningNote: 'Eine konzentrierte Übung. Klare Rückmeldung. Deutsch, das bleibt.',

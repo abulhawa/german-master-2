@@ -16,182 +16,105 @@
     <meta name="twitter:title" content="Account Deletion | German Master" />
     <meta name="twitter:description" content="Request deletion of your German Master web or Android account and associated data." />
     <meta name="twitter:image" content="https://germanmaster.qortxai.com/icons/icon-512.png" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" />
     <style>
-      :root {
-        --navy-900: #102040;
-        --navy-800: #1e3358;
-        --cream-100: #f8eed8;
-        --cream-200: #f0dfa8;
-        --paper-100: #f7f1e8;
-        --paper-200: #efe3d4;
-        --panel-100: #fff9f0;
-        --ink-900: #2b1f18;
-        --ink-800: #3e2e24;
-        --ink-700: #5e4d40;
-        --brown-700: #604030;
-        --brown-800: #503020;
-        --line: #d5c2aa;
-        --line-strong: #c5ab8d;
-        --max-shell: 1180px;
-        --max-prose: 790px;
-      }
-
+/* Shared GM2 design tokens; checked against design/generated/tokens.css. */
+/* Generated from design/tokens.json. */
+.gm-foundation {
+  --gm-background: #F7F8FA;
+  --gm-surface: #FFFFFF;
+  --gm-text: #18212E;
+  --gm-secondary: #596576;
+  --gm-primary: #304BD8;
+  --gm-onPrimary: #FFFFFF;
+  --gm-success: #176447;
+  --gm-attention: #854D0E;
+  --gm-error: #A62B36;
+  --gm-border: #E3E7EE;
+  --gm-controlBorder: #526078;
+  --gm-space-4: 4px;
+  --gm-space-8: 8px;
+  --gm-space-12: 12px;
+  --gm-space-16: 16px;
+  --gm-space-24: 24px;
+  --gm-space-32: 32px;
+  --gm-space-48: 48px;
+  --gm-control-min: 48px;
+  --gm-practice-max: 720px;
+  --gm-radius: 16px;
+}
+@media (prefers-color-scheme: dark) { .gm-foundation {
+  --gm-background: #11151C;
+  --gm-surface: #1A202A;
+  --gm-text: #F1F4F9;
+  --gm-secondary: #A8B4C5;
+  --gm-primary: #A3B2FF;
+  --gm-onPrimary: #14214D;
+  --gm-success: #82D7B2;
+  --gm-attention: #F3CC84;
+  --gm-error: #FFA4AC;
+  --gm-border: #303948;
+  --gm-controlBorder: #B2BED0;
+} }
+.gm-foundation[data-theme="dark"] {
+  --gm-background: #11151C;
+  --gm-surface: #1A202A;
+  --gm-text: #F1F4F9;
+  --gm-secondary: #A8B4C5;
+  --gm-primary: #A3B2FF;
+  --gm-onPrimary: #14214D;
+  --gm-success: #82D7B2;
+  --gm-attention: #F3CC84;
+  --gm-error: #FFA4AC;
+  --gm-border: #303948;
+  --gm-controlBorder: #B2BED0;
+}
+.gm-foundation[data-theme="light"] {
+  --gm-background: #F7F8FA;
+  --gm-surface: #FFFFFF;
+  --gm-text: #18212E;
+  --gm-secondary: #596576;
+  --gm-primary: #304BD8;
+  --gm-onPrimary: #FFFFFF;
+  --gm-success: #176447;
+  --gm-attention: #854D0E;
+  --gm-error: #A62B36;
+  --gm-border: #E3E7EE;
+  --gm-controlBorder: #526078;
+}
       * { box-sizing: border-box; }
-
-      html, body {
-        margin: 0;
-        min-height: 100%;
-        padding: 0;
-      }
-
-      body {
-        font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-        line-height: 1.68;
-        background: var(--paper-100);
-        color: var(--ink-900);
-      }
-
-      a {
-        color: var(--brown-700);
-        text-underline-offset: 0.15em;
-      }
-
-      a:hover { color: var(--brown-800); }
-
-      a:focus-visible {
-        outline: 2px solid var(--brown-700);
-        outline-offset: 2px;
-      }
-
-      .site-shell {
-        width: min(100%, var(--max-shell));
-        margin: 0 auto;
-        padding: 1.05rem 1rem 3rem;
-      }
-
-      .site-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 0.7rem 0;
-        border-bottom: 1px solid var(--line);
-      }
-
-      .brand {
-        color: var(--ink-900);
-        text-decoration: none;
-        font-weight: 700;
-        letter-spacing: 0.01em;
-      }
-
-      .top-nav {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.5rem 1rem;
-      }
-
-      .top-nav a {
-        color: var(--ink-700);
-        text-decoration: none;
-        font-size: 0.93rem;
-        font-weight: 600;
-      }
-
-      .top-nav a[aria-current="page"],
-      .top-nav a:hover {
-        color: var(--ink-900);
-      }
-
-      .prose-wrap {
-        max-width: var(--max-prose);
-        margin: 1.75rem auto 0;
-      }
-
-      .prose { max-width: var(--max-prose); }
-
-      .prose h1 {
-        margin: 0;
-        font-size: clamp(2.05rem, 4.3vw, 3rem);
-        line-height: 1.12;
-        letter-spacing: -0.018em;
-      }
-
-      .prose .subtitle {
-        margin: 0.62rem 0 1.62rem;
-        color: var(--ink-700);
-        font-style: italic;
-      }
-
-      .prose h2 {
-        margin-top: 2.35rem;
-        margin-bottom: 0.66rem;
-        font-size: 1.44rem;
-        line-height: 1.24;
-        letter-spacing: -0.01em;
-      }
-
-      .prose p,
-      .prose li { color: var(--ink-800); }
-
-      .prose p { margin: 0 0 1.02rem; }
-
-      .prose ul {
-        margin: 0 0 1.05rem;
-        padding-left: 1.32rem;
-      }
-
-      .prose li { margin-bottom: 0.44rem; }
-
-      .prose strong { color: #2b1f18; }
-
-      .site-footer {
-        margin-top: 2.2rem;
-        border-top: 1px solid var(--line);
-        padding-top: 0.9rem;
-        color: var(--ink-700);
-        font-size: 0.88rem;
-      }
-
-      @media (max-width: 760px) {
-        .site-shell { padding: 0.85rem 0.88rem 2.4rem; }
-
-        .site-header {
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 0.74rem;
-        }
-
-        .top-nav {
-          width: 100%;
-          justify-content: flex-start;
-          gap: 0.42rem 0.84rem;
-        }
-
-        .top-nav a {
-          font-size: 0.875rem;
-          line-height: 1.24;
-        }
-
-        .prose-wrap { margin-top: 1.25rem; }
-
-        .prose h1 { font-size: clamp(1.84rem, 8vw, 2.35rem); }
-
-        .prose .subtitle { margin-bottom: 1.3rem; }
-
-        .prose h2 {
-          margin-top: 1.95rem;
-          font-size: 1.3rem;
-        }
-      }
+      html, body { margin: 0; min-height: 100%; }
+      .gm-foundation { background: var(--gm-background); color: var(--gm-text); color-scheme: light dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 1.65; min-height: 100vh; overflow-wrap: anywhere; }
+      .gm-foundation[data-theme="light"] { color-scheme: light; }
+      .gm-foundation[data-theme="dark"] { color-scheme: dark; }
+      a { color: var(--gm-primary); text-underline-offset: .18em; }
+      a:focus-visible { outline: 2px solid var(--gm-primary); outline-offset: 3px; border-radius: 4px; }
+      .site-shell { width: min(100%, 960px); margin: 0 auto; padding: 24px 24px 48px; }
+      .site-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--gm-border); padding-bottom: 16px; }
+      .brand { display: inline-flex; min-height: 48px; align-items: center; gap: 10px; text-decoration: none; color: var(--gm-text); font-size: 1.125rem; font-weight: 650; letter-spacing: -.045em; }
+      .brand img { border-radius: 8px; width: 32px; height: 32px; }
+      .brand strong span { color: var(--gm-primary); }
+      .top-nav { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+      .top-nav a { display: inline-flex; min-height: 48px; align-items: center; font-size: .875rem; font-weight: 500; color: var(--gm-secondary); }
+      .top-nav a[aria-current="page"] { color: var(--gm-primary); font-weight: 650; }
+      .prose-wrap { margin-top: 28px; }
+      .prose { background: var(--gm-surface); border: 1px solid var(--gm-border); border-radius: 20px; padding: clamp(20px, 5vw, 40px); }
+      .prose h1 { margin: 0; font-size: clamp(2rem,4vw,2.5rem); line-height: 1.18; letter-spacing: -.045em; font-weight: 650; }
+      .prose .subtitle { color: var(--gm-secondary); margin-top: 8px; }
+      .prose h2 { margin: 28px 0 8px; font-size: 1.375rem; line-height: 1.35; letter-spacing: -.025em; font-weight: 650; }
+      .prose p { margin: 0 0 16px; }
+      .prose ul { padding-inline-start: 24px; margin: 0 0 16px; }
+      .prose li { margin-bottom: 8px; }
+      .site-footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--gm-border); color: var(--gm-secondary); font-size: .875rem; }
+      @media (max-width: 639px) { .site-shell { padding: 16px 16px 32px; } .site-header { gap: 8px; } .top-nav { width: 100%; } .prose-wrap { margin-top: 20px; } }
     </style>
   </head>
-  <body class="privacy-page">
+  <body class="gm-foundation privacy-page">
+    <script>try { const theme = localStorage.getItem("german-master-v2:appearance-v1"); if (theme === "light" || theme === "dark") document.body.dataset.theme = theme; } catch { /* System theme remains available. */ }</script>
     <div class="site-shell">
       <header class="site-header">
-        <a class="brand" href="https://germanmaster.qortxai.com">German Master</a>
+        <a class="brand" href="https://germanmaster.qortxai.com"><img src="/icons/icon-192.png" width="32" height="32" alt="" /><strong>German Master<span>.</span></strong></a>
         <nav class="top-nav" aria-label="Primary">
           <a href="https://germanmaster.qortxai.com">Home</a>
           <a href="/privacy">Privacy</a>
